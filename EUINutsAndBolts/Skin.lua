@@ -189,8 +189,18 @@ end
 
 function Kit:Button(b)
   self:Once(b, "button", function(btn)
-    self.S.Button(btn)
-    self.S.StateButtonLabel(btn)
+    local S = self.S
+    S.Button(btn)
+    S.StateButtonLabel(btn)
+    -- The toolkit follows OnEnable/OnDisable; addons often call SetEnabled, which leaves the label stuck grey.
+    local lab = btn.Text or (btn.GetFontString and btn:GetFontString())
+    if lab and btn.SetEnabled then
+      local function reflect()
+        if btn:IsEnabled() then S.White(lab) else lab:SetTextColor(0.5, 0.5, 0.5) end
+      end
+      hooksecurefunc(btn, "SetEnabled", reflect)
+      reflect()
+    end
   end)
 end
 
@@ -238,6 +248,7 @@ end
 -- Check box: the toolkit draws the box and the accent check; the addon's own box and check art is muted and
 -- kept muted when it sets them again.
 function Kit:Checkbox(cb, o)
+  o = o or self.opts.checkOpts
   self:Once(cb, "check", function(box)
     self.S.Checkbox(box, o)
     local function tidy()
@@ -383,6 +394,8 @@ function Kit:Child(c)
     elseif isRed(c) then self:Button(c)
     elseif ornate(c) then self:Panel(c, { inset = true })
     else return false end
+  elseif kind == "DropdownButton" or (c.GenerateMenu and c.SetupMenu) then
+    self:Dropdown(c)
   elseif kind == "CheckButton" then
     self:Checkbox(c)
   elseif kind == "EditBox" then

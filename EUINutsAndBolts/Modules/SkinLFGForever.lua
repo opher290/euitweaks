@@ -9,6 +9,15 @@ local mod = ns.RegisterModule("skinLFG", { name = "LFG Forever skin" })
 
 -- Inset panels (the filter column and the list column are InsetFrameTemplate: a marble Bg and a nine-slice edge)
 -- and tab strips (TabSystem), found by their template keys while walking the window.
+-- Tab strip: the toolkit paints each tab, and the selected one is told from the tab system's own state.
+local function syncTabs(S, ts)
+    for _, tab in ipairs({ ts:GetChildren() }) do
+        if tab.tabID ~= nil and S.SetTabSelection then
+            pcall(S.SetTabSelection, tab, ts.selectedTabID == tab.tabID)
+        end
+    end
+end
+
 local function extras(k, f, depth)
     local S = k.S
     if depth > 7 then return end
@@ -21,6 +30,10 @@ local function extras(k, f, depth)
             for _, tab in ipairs({ ts:GetChildren() }) do
                 if tab.GetObjectType and tab:GetObjectType() == "Button" then k:Tab(tab) end
             end
+            k:Once(ts, "tabsync", function(sys)
+                syncTabs(S, sys)
+                if sys.SetTab then hooksecurefunc(sys, "SetTab", function() syncTabs(S, sys) end) end
+            end)
         end
         extras(k, c, depth + 1)
     end
@@ -43,6 +56,52 @@ local function window(k, f)
     k:Close(f.CloseButton)
     k:Scan(f, 0)
     pcall(extras, k, f, 0)
+    pcall(watchRows, k, f)
+end
+
+-- Result list: the Groups / Players header bars and the result rows are Blizzard browse-entry templates, pooled.
+-- Same treatment EUI gives its own Group Finder list: ornate bar replaced by a dark fill, gold title, flat washes.
+local function paintRow(k, row)
+    k:Once(row, "browserow", function(r)
+        local bg, hl, sel = r.ResultBG, r.Highlight, r.Selected
+        if r.CategoryLabel then
+            if bg then
+                bg:SetAlpha(0)
+                local fill = r:CreateTexture(nil, "BACKGROUND")
+                fill:SetColorTexture(0.08, 0.08, 0.08, 0.92)
+                fill:SetAllPoints(bg)
+            end
+            if hl then hl:SetColorTexture(1, 1, 1, 0.05) end
+            k.S.Font(r.CategoryLabel, 0.95, 0.78, 0.32)
+            return
+        end
+        local atlas = bg and bg.GetAtlas and bg:GetAtlas()
+        if bg and (not atlas or tostring(atlas):lower():find("button-list-", 1, true)) then bg:SetAlpha(0) end
+        if hl then hl:SetColorTexture(1, 1, 1, 0.1) end
+        if sel then sel:SetColorTexture(1, 1, 1, 0.15) end
+    end)
+end
+
+local function findScrollBoxes(f, depth, out)
+    if depth > 8 then return end
+    for _, c in ipairs({ f:GetChildren() }) do
+        if c.ForEachFrame and c.GetScrollTarget then out[#out + 1] = c end
+        findScrollBoxes(c, depth + 1, out)
+    end
+end
+
+local rowTicker
+local function watchRows(k, f)
+    if rowTicker then return end
+    local boxes = {}
+    findScrollBoxes(f, 0, boxes)
+    if #boxes == 0 then return end
+    rowTicker = C_Timer.NewTicker(0.5, function()
+        if not (k:CanRun() and f:IsVisible()) then return end
+        for _, box in ipairs(boxes) do
+            pcall(box.ForEachFrame, box, function(row) paintRow(k, row) end)
+        end
+    end)
 end
 
 local ROOTS = { { name = "LFGForeverFrame", paint = window } }
@@ -54,6 +113,8 @@ end
 
 kit = ns.SkinKit.New({
   key = "skinLFG", skinName = "LFG Forever", folder = "LFGForever", label = "LFG Forever", ready = ready,
+  -- The 32 px role and class boxes: EUI's own Forever Group Finder skin passes exactly these.
+  checkOpts = { borderInset = 4, hover = 0.18 },
 })
 
 function mod:OnEnable()
