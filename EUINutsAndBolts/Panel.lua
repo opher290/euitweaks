@@ -1,0 +1,52 @@
+if EUI_CLIENT_BLOCKED then return end
+-- The EllesmereUI options section for Nuts & Bolts, through EllesmereUI.RegisterPlugin.
+-- EUI only lets a plugin add a section of its own, so these pages sit under their own header in the sidebar.
+local ADDON, ns = ...
+
+local PLUGIN_ID = "EUINutsAndBolts"
+
+local function buildQoL(pageName, parent, yOffset)
+    local W = EllesmereUI.Widgets
+    local y = yOffset
+    local _, h
+    _, h = W:SectionHeader(parent, "CARROT ON A STICK", y); y = y - h
+    _, h = W:Toggle(parent, "Equip Carrot on a Stick when mounting", y,
+        function() return ns.IsEnabled("carrot") end,
+        function(v) ns.SetEnabled("carrot", v); EllesmereUI:RefreshPage() end,
+        "Equips the carrot from your bags while mounted and puts your gear back when you dismount. Never in combat.")
+    y = y - h
+    _, h = W:Dropdown(parent, "When both trinket slots are full, replace the", y,
+        { [13] = "Top trinket", [14] = "Bottom trinket" },
+        function() return ns.Config("carrot").trinket end,
+        function(v) ns.Config("carrot").trinket = v end,
+        { 13, 14 })
+    y = y - h
+    _, h = W:Toggle(parent, "Print a message when gear is swapped", y,
+        function() return ns.Config("carrot").announce end,
+        function(v) ns.Config("carrot").announce = v end)
+    y = y - h
+    return math.abs(y)
+end
+
+local function register()
+    if not (EllesmereUI and EllesmereUI.RegisterPlugin) then return end
+    EllesmereUI.RegisterPlugin(PLUGIN_ID, {
+        label = "Nuts & Bolts",
+        modules = {
+            {
+                key = "QoL",
+                title = "Quality of Life",
+                description = "Extra quality-of-life options. Everything is off until you turn it on.",
+                pages = { "General" },
+                buildPage = buildQoL,
+            },
+        },
+    })
+end
+
+register()
+
+SLASH_EUINUTSANDBOLTS1 = "/nuts"
+SlashCmdList.EUINUTSANDBOLTS = function()
+    if EllesmereUI and EllesmereUI.OpenPlugin then EllesmereUI.OpenPlugin(PLUGIN_ID) end
+end
