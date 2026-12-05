@@ -25,6 +25,12 @@ local function buildQoL(pageName, parent, yOffset)
         function() return ns.Config("carrot").announce end,
         function(v) ns.Config("carrot").announce = v end)
     y = y - h
+    _, h = W:SectionHeader(parent, "SKINS", y); y = y - h
+    _, h = W:Toggle(parent, "Skin What's Training? with EllesmereUI", y,
+        function() return ns.IsEnabled("skinWhatsTraining") end,
+        function(v) ns.SetEnabled("skinWhatsTraining", v); EllesmereUI:RefreshPage() end,
+        "Gives the /wt window EllesmereUI's look. Needs What's Training?. Reload the UI after turning it on.")
+    y = y - h
     return math.abs(y)
 end
 

@@ -3,9 +3,11 @@
 ## Notes: Extra quality-of-life options for EllesmereUI. Everything is off until you turn it on.
 ## Version: 0.1.0
 ## Dependencies: EllesmereUI
+## OptionalDeps: WhatsTraining, Auctionator, CraftersJournal
 ## SavedVariables: EUINutsAndBoltsDB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 
 Core.lua
 Modules\CarrotOnAStick.lua
+Modules\SkinWhatsTraining.lua
 Panel.lua
