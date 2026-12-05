@@ -1,8 +1,8 @@
 diff --git a/EllesmereUIOptions/EUI_QoL_Options.lua b/EllesmereUIOptions/EUI_QoL_Options.lua
-index b15814b..b89c8d2 100644
+index b15814b..23aac04 100644
 --- a/EllesmereUIOptions/EUI_QoL_Options.lua
 +++ b/EllesmereUIOptions/EUI_QoL_Options.lua
-@@ -1946,6 +1946,76 @@ initFrame:SetScript("OnEvent", function(self)
+@@ -1946,6 +1946,84 @@ initFrame:SetScript("OnEvent", function(self)
              local resRow
              resRow, h = W:DualRow(parent, y, resCfg, EllesmereUI.BlankRowCfg());  y = y - h
              BuildResCog(resRow._leftRegion)
@@ -62,6 +62,14 @@ index b15814b..b89c8d2 100644
 +                          end,
 +                          disabled=function() return not (EllesmereUIDB and EllesmereUIDB.mountCarrot) end,
 +                          disabledTooltip="Equip Carrot on a Stick When Mounting" },
++                        { type="toggle", label="Dismount When You Sit",
++                          tooltip="Sitting (/sit) while mounted dismounts you first, so you can sit at a campfire. Not in combat.",
++                          get=function() return EllesmereUIDB and EllesmereUIDB.mountSitDismount or false end,
++                          set=function(v)
++                              if not EllesmereUIDB then EllesmereUIDB = {} end
++                              EllesmereUIDB.mountSitDismount = v
++                              if EllesmereUI._applyMountLogic then EllesmereUI._applyMountLogic() end
++                          end },
 +                        { type="toggle", label="Print a Message When Gear Is Swapped",
 +                          get=function() return not (EllesmereUIDB and EllesmereUIDB.mountMessages == false) end,
 +                          set=function(v)
@@ -80,14 +88,14 @@ index b15814b..b89c8d2 100644
  
          _, h = W:Spacer(parent, y, 20);  y = y - h
 diff --git a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
-index ee3946d..844d5f4 100644
+index ee3946d..86b9616 100644
 --- a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 +++ b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 @@ -84,6 +84,7 @@ local function ResetAllNow()
          "persistSignupNote", "signupNote", "hideBlizzardPartyFrame",
          "instanceResetAnnounce", "instanceResetAnnounceMsg",
          "macroFactory",
-+        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages",
++        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount",
          -- The backup list and its settings (Global Settings > General): a
          -- backup restore leaves the settings out, so a reset would turn them
          -- off for good.
@@ -105,10 +113,10 @@ index 37dad22..dfbd95b 100644
  EllesmereUIQoL_RaidBuffCheck.lua
 diff --git a/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua b/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua
 new file mode 100644
-index 0000000..d351899
+index 0000000..fd634bb
 --- /dev/null
 +++ b/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,239 @@
 +if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_ClientGate.lua)
 +-------------------------------------------------------------------------------
 +--  EllesmereUIQoL_MountLogic.lua
@@ -308,9 +316,24 @@ index 0000000..d351899
 +    end
 +end
 +
++-- Sitting while mounted dismounts (campfire sitting). The hook is installed the
++-- first time the option is on and stays inert while it is off or the key is unbound.
++local sitHooked = false
++local function InstallSitHook()
++    if sitHooked then return end
++    sitHooked = true
++    hooksecurefunc("DoEmote", function(token)
++        if type(token) ~= "string" or token:upper() ~= "SIT" then return end
++        if not (EllesmereUIDB and EllesmereUIDB.mountKey and EllesmereUIDB.mountSitDismount) then return end
++        if InCombatLockdown() or not IsMounted() then return end
++        Dismount()
++    end)
++end
++
 +function EllesmereUI._applyMountLogic()
 +    local key = EllesmereUIDB and EllesmereUIDB.mountKey
 +    if key then BuildButton() end
++    if key and EllesmereUIDB.mountSitDismount then InstallSitHook() end
 +    BindKey()
 +    local wantCarrot = key and EllesmereUIDB.mountCarrot
 +    if wantCarrot then
