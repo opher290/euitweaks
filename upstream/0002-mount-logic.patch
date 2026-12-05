@@ -1,0 +1,335 @@
+diff --git a/EllesmereUIOptions/EUI_QoL_Options.lua b/EllesmereUIOptions/EUI_QoL_Options.lua
+index b15814b..b89c8d2 100644
+--- a/EllesmereUIOptions/EUI_QoL_Options.lua
++++ b/EllesmereUIOptions/EUI_QoL_Options.lua
+@@ -1946,6 +1946,76 @@ initFrame:SetScript("OnEvent", function(self)
+             local resRow
+             resRow, h = W:DualRow(parent, y, resCfg, EllesmereUI.BlankRowCfg());  y = y - h
+             BuildResCog(resRow._leftRegion)
++
++            -- Mount Key | (free). The key summons a random mount and dismounts;
++            -- unbound, Mount Logic is off. WoW Forever only (EllesmereUIQoL_MountLogic.lua).
++            local mountRow
++            mountRow, h = W:DualRow(parent, y,
++                { type="label", text="Mount Key",
++                  tooltip="Summons a random mount, or dismounts you when mounted. Not in combat." },
++                EllesmereUI.BlankRowCfg()
++            );  y = y - h
++            do
++                local rgn = mountRow._leftRegion
++                local kbBtn
++                if not EllesmereUI._prebuilding then
++                    local refresh
++                    kbBtn, refresh = EllesmereUI.BuildKeybindButton(rgn, {
++                        w = 140, h = 30, font = 13, wheel = true, mouse = true,
++                        get = function() return EllesmereUIDB and EllesmereUIDB.mountKey end,
++                        set = function(v)
++                            if not EllesmereUIDB then EllesmereUIDB = {} end
++                            EllesmereUIDB.mountKey = v
++                            if EllesmereUI._applyMountLogic then EllesmereUI._applyMountLogic() end
++                            EllesmereUI:RefreshPage()  -- the cog's disabled state
++                        end,
++                        tooltip = "Left-click, then press a key or scroll.\nRight-click to unbind.",
++                    })
++                    EllesmereUI.PanelPP.Point(kbBtn, "RIGHT", rgn, "RIGHT", -20, 0)
++                    EllesmereUI.RegisterWidgetRefresh(refresh)
++                end
++                EllesmereUI.BuildInlineCog(rgn, {
++                    title = "Mount Key",
++                    rows = {
++                        { type="toggle", label="Summon a Random Mount",
++                          tooltip="Uses your favorites if you have any, otherwise any usable mount. Always on while a key is bound.",
++                          get=function() return true end,
++                          set=function() end,
++                          disabled=function() return true end,
++                          disabledTooltip="Always on while a key is bound." },
++                        { type="toggle", label="Equip Carrot on a Stick When Mounting",
++                          tooltip="Equips the carrot from your bags while mounted and puts your gear back when you dismount. Never in combat.",
++                          get=function() return EllesmereUIDB and EllesmereUIDB.mountCarrot or false end,
++                          set=function(v)
++                              if not EllesmereUIDB then EllesmereUIDB = {} end
++                              EllesmereUIDB.mountCarrot = v
++                              if EllesmereUI._applyMountLogic then EllesmereUI._applyMountLogic() end
++                              EllesmereUI:RefreshPage()
++                          end },
++                        { type="dropdown", label="When Both Trinket Slots Are Full, Replace",
++                          values={ [13] = "Top Trinket", [14] = "Bottom Trinket" },
++                          order={ 13, 14 },
++                          get=function() return (EllesmereUIDB and EllesmereUIDB.mountCarrotSlot) or 14 end,
++                          set=function(v)
++                              if not EllesmereUIDB then EllesmereUIDB = {} end
++                              EllesmereUIDB.mountCarrotSlot = v
++                          end,
++                          disabled=function() return not (EllesmereUIDB and EllesmereUIDB.mountCarrot) end,
++                          disabledTooltip="Equip Carrot on a Stick When Mounting" },
++                        { type="toggle", label="Print a Message When Gear Is Swapped",
++                          get=function() return not (EllesmereUIDB and EllesmereUIDB.mountMessages == false) end,
++                          set=function(v)
++                              if not EllesmereUIDB then EllesmereUIDB = {} end
++                              -- Stored only when off: unset reads as on.
++                              EllesmereUIDB.mountMessages = (not v) and false or nil
++                          end },
++                    },
++                    anchorTo = kbBtn,
++                    gap = 9,
++                    disabled = function() return not (EllesmereUIDB and EllesmereUIDB.mountKey) end,
++                    disabledTooltip = "Mount Key",
++                })
++            end
+         end
+ 
+         _, h = W:Spacer(parent, y, 20);  y = y - h
+diff --git a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
+index ee3946d..844d5f4 100644
+--- a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
++++ b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
+@@ -84,6 +84,7 @@ local function ResetAllNow()
+         "persistSignupNote", "signupNote", "hideBlizzardPartyFrame",
+         "instanceResetAnnounce", "instanceResetAnnounceMsg",
+         "macroFactory",
++        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages",
+         -- The backup list and its settings (Global Settings > General): a
+         -- backup restore leaves the settings out, so a reset would turn them
+         -- off for good.
+diff --git a/EllesmereUIQoL/EllesmereUIQoL.toc b/EllesmereUIQoL/EllesmereUIQoL.toc
+index 37dad22..dfbd95b 100644
+--- a/EllesmereUIQoL/EllesmereUIQoL.toc
++++ b/EllesmereUIQoL/EllesmereUIQoL.toc
+@@ -23,6 +23,7 @@ EllesmereUIQoL_Waypoint.lua
+ EllesmereUIQoL_PasteCommands.lua
+ EllesmereUIQoL_WaypointArrow.lua
+ EllesmereUIQoL_Shifter.lua
++EllesmereUIQoL_MountLogic.lua
+ EllesmereUIQoL_MovementAlert.lua
+ EllesmereUIQoL_RaidTools.lua
+ EllesmereUIQoL_RaidBuffCheck.lua
+diff --git a/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua b/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua
+new file mode 100644
+index 0000000..d351899
+--- /dev/null
++++ b/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua
+@@ -0,0 +1,224 @@
++if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_ClientGate.lua)
++-------------------------------------------------------------------------------
++--  EllesmereUIQoL_MountLogic.lua
++--  WoW Forever only. One key that summons a random mount and dismounts when
++--  mounted. Favorites (when the character has any) narrow the pick; with none,
++--  any usable mount can be picked. Optionally equips Carrot on a Stick while
++--  mounted and puts the previous item back on dismount.
++--
++--  Off until the key is bound: the button, its binding and the carrot event
++--  are all created lazily, so a player who never binds the key pays nothing.
++-------------------------------------------------------------------------------
++if not EllesmereUI.IS_FOREVER then return end
++
++local BUTTON_NAME = "EllesmereUIMountButton"
++local CARROT = 11122
++local TRINKET_SLOTS = { 13, 14 }
++local OFFHAND_SLOT = 17
++local OFFHAND_LOCS = { INVTYPE_HOLDABLE = true, INVTYPE_SHIELD = true, INVTYPE_WEAPONOFFHAND = true }
++
++local button
++local wasMounted = false
++local carrotFrame
++local busy = false
++
++local function Say(msg)
++    if EllesmereUIDB and EllesmereUIDB.mountMessages ~= false then
++        print("|cff0cd29fEllesmereUI:|r " .. msg)
++    end
++end
++
++-------------------------------------------------------------------------------
++--  Picking a mount
++-------------------------------------------------------------------------------
++-- Returns a random usable collected mount ID, from the favorites when the
++-- character has any usable ones, else from every usable mount; nil if none.
++local function PickMount()
++    local favs = EllesmereUI.CharData("mountFavs", false)
++    local all, fav = {}, {}
++    for _, id in ipairs(C_MountJournal.GetMountIDs()) do
++        local _, _, _, _, isUsable, _, _, _, _, hidden, collected = C_MountJournal.GetMountInfoByID(id)
++        if collected and isUsable and not hidden then
++            all[#all + 1] = id
++            if favs and favs[id] then fav[#fav + 1] = id end
++        end
++    end
++    local pool = (#fav > 0) and fav or all
++    if #pool == 0 then return nil end
++    return pool[math.random(#pool)]
++end
++
++-------------------------------------------------------------------------------
++--  Carrot on a Stick (a toggle in the key's dot menu)
++-------------------------------------------------------------------------------
++local function PickCarrotSlot(equipLoc, items, mainHandLoc)
++    if equipLoc == "INVTYPE_TRINKET" then
++        for _, s in ipairs(TRINKET_SLOTS) do
++            if items[s] == CARROT then return nil, "equipped" end
++        end
++        for _, s in ipairs(TRINKET_SLOTS) do
++            if not items[s] then return s end
++        end
++        return (EllesmereUIDB and EllesmereUIDB.mountCarrotSlot == 13) and 13 or 14
++    elseif OFFHAND_LOCS[equipLoc] then
++        if items[OFFHAND_SLOT] == CARROT then return nil, "equipped" end
++        if mainHandLoc == "INVTYPE_2HWEAPON" then return nil, "twohander" end
++        return OFFHAND_SLOT
++    end
++    return nil, "unknownslot"
++end
++
++local function FindInBags(itemID)
++    for bag = 0, (NUM_BAG_SLOTS or 4) do
++        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
++            if C_Container.GetContainerItemID(bag, slot) == itemID then return bag, slot end
++        end
++    end
++end
++
++-- Puts the bag item in the slot; what was there lands where the bag item was.
++local function SwapIn(bag, bagSlot, invSlot)
++    ClearCursor()
++    C_Container.PickupContainerItem(bag, bagSlot)
++    if not CursorHasItem() then return false end
++    PickupInventoryItem(invSlot)
++    ClearCursor()
++    return true
++end
++
++local function EquipCarrot()
++    local bag, bagSlot = FindInBags(CARROT)
++    if not bag then return end
++    local items = {}
++    for _, s in ipairs({ 13, 14, 16, 17 }) do items[s] = GetInventoryItemID("player", s) end
++    local equipLoc = select(4, C_Item.GetItemInfoInstant(CARROT))
++    local mainLoc = items[16] and select(4, C_Item.GetItemInfoInstant(items[16])) or nil
++    local slot, why = PickCarrotSlot(equipLoc, items, mainLoc)
++    if not slot then
++        if why == "twohander" then
++            Say("Carrot on a Stick not equipped: you hold a two-handed weapon and the carrot needs the off-hand.")
++        end
++        return
++    end
++    local prev = items[slot] or false
++    if SwapIn(bag, bagSlot, slot) then
++        local d = EllesmereUI.CharData("mountCarrot", true)
++        d.slot, d.prev = slot, prev
++        Say("Carrot on a Stick equipped.")
++    end
++end
++
++local function RestoreCarrot()
++    local d = EllesmereUI.CharData("mountCarrot", false)
++    if not (d and d.slot) then return end
++    local slot, prev = d.slot, d.prev
++    local ok = true
++    if GetInventoryItemID("player", slot) == CARROT then
++        if prev then
++            local bag, bagSlot = FindInBags(prev)
++            if bag then
++                ok = SwapIn(bag, bagSlot, slot)
++            else
++                Say("Could not find your previous item in your bags; the carrot stays on.")
++                ok = false
++            end
++        else
++            ClearCursor()
++            PickupInventoryItem(slot)
++            if CursorHasItem() then
++                PutItemInBackpack()
++                if CursorHasItem() then
++                    ClearCursor()
++                    ok = false
++                    Say("Bags full: the carrot stays on until there is room.")
++                end
++            else
++                ok = false
++            end
++        end
++        if ok then Say("Previous gear back on.") end
++    end
++    if ok then d.slot, d.prev = nil, nil end
++end
++
++local function EvaluateCarrot()
++    if busy then return end
++    if InCombatLockdown() then
++        EllesmereUI.CombatQueue.Defer("mountCarrot", EvaluateCarrot)
++        return
++    end
++    local d = EllesmereUI.CharData("mountCarrot", false)
++    local swapped = d and d.slot
++    local want = EllesmereUIDB and EllesmereUIDB.mountCarrot and EllesmereUIDB.mountKey
++        and IsMounted() and not UnitOnTaxi("player")
++    busy = true
++    if want and not swapped then EquipCarrot()
++    elseif not want and swapped then RestoreCarrot() end
++    busy = false
++end
++
++-------------------------------------------------------------------------------
++--  The key
++-------------------------------------------------------------------------------
++local function BuildButton()
++    if button then return end
++    button = CreateFrame("Button", BUTTON_NAME, UIParent, "SecureActionButtonTemplate")
++    button:RegisterForClicks("AnyUp", "AnyDown")
++    button:SetAttribute("type", "macro")
++    -- Dismounting is the secure half; summoning is the insecure half below.
++    button:SetAttribute("macrotext", "/dismount [mounted]")
++    button:Hide()
++    button:SetScript("PreClick", function() wasMounted = IsMounted() and true or false end)
++    button:SetScript("PostClick", function()
++        -- C_MountJournal.SummonByID is protected, so it runs here, after the
++        -- click, on the hardware event (the way EllesmereUIQuickdraw does it).
++        if wasMounted or InCombatLockdown() then return end
++        local id = PickMount()
++        if id then
++            C_MountJournal.SummonByID(id)
++        else
++            Say("No usable mount to summon.")
++        end
++    end)
++end
++
++local function BindKey()
++    if not button then return end
++    if InCombatLockdown() then
++        EllesmereUI.CombatQueue.Defer("MountLogicBind", BindKey)
++        return
++    end
++    ClearOverrideBindings(button)
++    local key = EllesmereUIDB and EllesmereUIDB.mountKey
++    if key then
++        -- A wheel notch has no release, so a wheel key acts on its press.
++        button:SetAttribute("useOnKeyDown", key:find("MOUSEWHEEL") and true or false)
++        SetOverrideBindingClick(button, true, key, BUTTON_NAME)
++    end
++end
++
++function EllesmereUI._applyMountLogic()
++    local key = EllesmereUIDB and EllesmereUIDB.mountKey
++    if key then BuildButton() end
++    BindKey()
++    local wantCarrot = key and EllesmereUIDB.mountCarrot
++    if wantCarrot then
++        if not carrotFrame then
++            carrotFrame = CreateFrame("Frame")
++            carrotFrame:SetScript("OnEvent", function() C_Timer.After(0.3, EvaluateCarrot) end)
++        end
++        carrotFrame:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
++        C_Timer.After(0.3, EvaluateCarrot)
++    elseif carrotFrame then
++        carrotFrame:UnregisterAllEvents()
++        -- Put the gear back if the carrot was turned off or the key unbound while mounted.
++        C_Timer.After(0.3, EvaluateCarrot)
++    end
++end
++
++local login = CreateFrame("Frame")
++login:RegisterEvent("PLAYER_LOGIN")
++login:SetScript("OnEvent", function(self)
++    self:UnregisterAllEvents()
++    if EllesmereUIDB and EllesmereUIDB.mountKey then EllesmereUI._applyMountLogic() end
++end)
