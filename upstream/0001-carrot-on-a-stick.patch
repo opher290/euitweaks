@@ -1,0 +1,232 @@
+diff --git a/EllesmereUIOptions/EUI_QoL_Options.lua b/EllesmereUIOptions/EUI_QoL_Options.lua
+index b15814b..12dd70e 100644
+--- a/EllesmereUIOptions/EUI_QoL_Options.lua
++++ b/EllesmereUIOptions/EUI_QoL_Options.lua
+@@ -1944,8 +1944,46 @@ initFrame:SetScript("OnEvent", function(self)
+             end
+         else
+             local resRow
+-            resRow, h = W:DualRow(parent, y, resCfg, EllesmereUI.BlankRowCfg());  y = y - h
++            local carrotCfg = { type="toggle", text="Equip Carrot on a Stick When Mounting",
++                tooltip="Equips the carrot from your bags while mounted and puts your gear back when you dismount. Never in combat.",
++                getValue=function()
++                    return EllesmereUIDB and EllesmereUIDB.carrot or false
++                end,
++                setValue=function(v)
++                    if not EllesmereUIDB then EllesmereUIDB = {} end
++                    EllesmereUIDB.carrot = v
++                    if EllesmereUI._applyCarrot then EllesmereUI._applyCarrot() end
++                    EllesmereUI:RefreshPage()
++                end }
++            resRow, h = W:DualRow(parent, y, resCfg, carrotCfg);  y = y - h
+             BuildResCog(resRow._leftRegion)
++            EllesmereUI.BuildInlineCog(resRow._rightRegion, {
++                title = "Carrot on a Stick Settings",
++                rows = {
++                    { type="dropdown", label="When Both Trinket Slots Are Full, Replace",
++                      values={ [13] = "Top Trinket", [14] = "Bottom Trinket" },
++                      order={ 13, 14 },
++                      get=function()
++                          return (EllesmereUIDB and EllesmereUIDB.carrotSlot) or 14
++                      end,
++                      set=function(v)
++                          if not EllesmereUIDB then EllesmereUIDB = {} end
++                          EllesmereUIDB.carrotSlot = v
++                      end },
++                    { type="toggle", label="Print a Message When Gear Is Swapped",
++                      get=function()
++                          return not (EllesmereUIDB and EllesmereUIDB.carrotMessages == false)
++                      end,
++                      set=function(v)
++                          if not EllesmereUIDB then EllesmereUIDB = {} end
++                          -- Stored only when off: unset reads as on.
++                          EllesmereUIDB.carrotMessages = (not v) and false or nil
++                      end },
++                },
++                gap = 9,
++                disabled = function() return not (EllesmereUIDB and EllesmereUIDB.carrot) end,
++                disabledTooltip = "Equip Carrot on a Stick When Mounting",
++            })
+         end
+ 
+         _, h = W:Spacer(parent, y, 20);  y = y - h
+diff --git a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
+index ee3946d..61d8925 100644
+--- a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
++++ b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
+@@ -84,6 +84,7 @@ local function ResetAllNow()
+         "persistSignupNote", "signupNote", "hideBlizzardPartyFrame",
+         "instanceResetAnnounce", "instanceResetAnnounceMsg",
+         "macroFactory",
++        "carrot", "carrotSlot", "carrotMessages",
+         -- The backup list and its settings (Global Settings > General): a
+         -- backup restore leaves the settings out, so a reset would turn them
+         -- off for good.
+diff --git a/EllesmereUIQoL/EllesmereUIQoL.toc b/EllesmereUIQoL/EllesmereUIQoL.toc
+index 37dad22..7afb4af 100644
+--- a/EllesmereUIQoL/EllesmereUIQoL.toc
++++ b/EllesmereUIQoL/EllesmereUIQoL.toc
+@@ -23,6 +23,7 @@ EllesmereUIQoL_Waypoint.lua
+ EllesmereUIQoL_PasteCommands.lua
+ EllesmereUIQoL_WaypointArrow.lua
+ EllesmereUIQoL_Shifter.lua
++EllesmereUIQoL_CarrotOnAStick.lua
+ EllesmereUIQoL_MovementAlert.lua
+ EllesmereUIQoL_RaidTools.lua
+ EllesmereUIQoL_RaidBuffCheck.lua
+diff --git a/EllesmereUIQoL/EllesmereUIQoL_CarrotOnAStick.lua b/EllesmereUIQoL/EllesmereUIQoL_CarrotOnAStick.lua
+new file mode 100644
+index 0000000..22c9264
+--- /dev/null
++++ b/EllesmereUIQoL/EllesmereUIQoL_CarrotOnAStick.lua
+@@ -0,0 +1,150 @@
++if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_ClientGate.lua)
++-------------------------------------------------------------------------------
++--  EllesmereUIQoL_CarrotOnAStick.lua
++--  WoW Forever only. Equips Carrot on a Stick while mounted and puts the
++--  previous item back on dismount. Swaps wait for combat to end.
++--  Off by default; the event frame is created inert and registers its event
++--  only while the feature is on.
++-------------------------------------------------------------------------------
++if not EllesmereUI.IS_FOREVER then return end
++
++local CARROT = 11122
++local TRINKET_SLOTS = { 13, 14 }
++local OFFHAND_SLOT = 17
++local OFFHAND_LOCS = { INVTYPE_HOLDABLE = true, INVTYPE_SHIELD = true, INVTYPE_WEAPONOFFHAND = true }
++
++local frame = CreateFrame("Frame")
++local busy = false
++
++local function Say(msg)
++    if EllesmereUIDB and EllesmereUIDB.carrotMessages ~= false then
++        print("|cff0cd29fEllesmereUI:|r " .. msg)
++    end
++end
++
++-- Which slot the carrot goes in: slot, or nil plus a reason.
++local function PickSlot(equipLoc, items, mainHandLoc)
++    if equipLoc == "INVTYPE_TRINKET" then
++        for _, s in ipairs(TRINKET_SLOTS) do
++            if items[s] == CARROT then return nil, "equipped" end
++        end
++        for _, s in ipairs(TRINKET_SLOTS) do
++            if not items[s] then return s end
++        end
++        return (EllesmereUIDB and EllesmereUIDB.carrotSlot == 13) and 13 or 14
++    elseif OFFHAND_LOCS[equipLoc] then
++        if items[OFFHAND_SLOT] == CARROT then return nil, "equipped" end
++        if mainHandLoc == "INVTYPE_2HWEAPON" then return nil, "twohander" end
++        return OFFHAND_SLOT
++    end
++    return nil, "unknownslot"
++end
++
++local function FindInBags(itemID)
++    for bag = 0, (NUM_BAG_SLOTS or 4) do
++        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
++            if C_Container.GetContainerItemID(bag, slot) == itemID then return bag, slot end
++        end
++    end
++end
++
++-- Puts the bag item in the slot; what was there lands where the bag item was.
++local function SwapIn(bag, bagSlot, invSlot)
++    ClearCursor()
++    C_Container.PickupContainerItem(bag, bagSlot)
++    if not CursorHasItem() then return false end
++    PickupInventoryItem(invSlot)
++    ClearCursor()
++    return true
++end
++
++local function DoEquip()
++    local bag, bagSlot = FindInBags(CARROT)
++    if not bag then return end
++    local items = {}
++    for _, s in ipairs({ 13, 14, 16, 17 }) do items[s] = GetInventoryItemID("player", s) end
++    local equipLoc = select(4, C_Item.GetItemInfoInstant(CARROT))
++    local mainLoc = items[16] and select(4, C_Item.GetItemInfoInstant(items[16])) or nil
++    local slot, why = PickSlot(equipLoc, items, mainLoc)
++    if not slot then
++        if why == "twohander" then
++            Say("Carrot on a Stick not equipped: you hold a two-handed weapon and the carrot needs the off-hand.")
++        end
++        return
++    end
++    local prev = items[slot] or false
++    if SwapIn(bag, bagSlot, slot) then
++        local d = EllesmereUI.CharData("carrot", true)
++        d.slot, d.prev = slot, prev
++        Say("Carrot on a Stick equipped.")
++    end
++end
++
++local function DoRestore()
++    local d = EllesmereUI.CharData("carrot", false)
++    if not (d and d.slot) then return end
++    local slot, prev = d.slot, d.prev
++    local ok = true
++    if GetInventoryItemID("player", slot) == CARROT then
++        if prev then
++            local bag, bagSlot = FindInBags(prev)
++            if bag then
++                ok = SwapIn(bag, bagSlot, slot)
++            else
++                Say("Could not find your previous item in your bags; the carrot stays on.")
++                ok = false
++            end
++        else
++            ClearCursor()
++            PickupInventoryItem(slot)
++            if CursorHasItem() then
++                PutItemInBackpack()
++                if CursorHasItem() then
++                    ClearCursor()
++                    ok = false
++                    Say("Bags full: the carrot stays on until there is room.")
++                end
++            else
++                ok = false
++            end
++        end
++        if ok then Say("Previous gear back on.") end
++    end
++    if ok then d.slot, d.prev = nil, nil end
++end
++
++local function Evaluate()
++    if busy or not (EllesmereUIDB and EllesmereUIDB.carrot) then return end
++    if InCombatLockdown() then
++        EllesmereUI.CombatQueue.Defer("carrotOnAStick", Evaluate)
++        return
++    end
++    local d = EllesmereUI.CharData("carrot", false)
++    local swapped = d and d.slot
++    local want = IsMounted() and not UnitOnTaxi("player")
++    busy = true
++    if want and not swapped then DoEquip()
++    elseif not want and swapped then DoRestore() end
++    busy = false
++end
++
++frame:SetScript("OnEvent", function() C_Timer.After(0.3, Evaluate) end)
++
++function EllesmereUI._applyCarrot()
++    if EllesmereUIDB and EllesmereUIDB.carrot then
++        frame:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
++        C_Timer.After(0.3, Evaluate)
++    else
++        frame:UnregisterAllEvents()
++        -- Restore the gear if the player turns the feature off while mounted.
++        local d = EllesmereUI.CharData("carrot", false)
++        if d and d.slot and not InCombatLockdown() then DoRestore() end
++    end
++end
++
++local login = CreateFrame("Frame")
++login:RegisterEvent("PLAYER_LOGIN")
++login:SetScript("OnEvent", function(self)
++    self:UnregisterAllEvents()
++    if EllesmereUIDB and EllesmereUIDB.carrot then EllesmereUI._applyCarrot() end
++end)
