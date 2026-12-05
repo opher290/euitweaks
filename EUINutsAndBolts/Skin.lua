@@ -235,7 +235,9 @@ function Kit:Checkbox(cb, o)
       local pushed = box.GetPushedTexture and box:GetPushedTexture()
       if pushed then mute(pushed) end
       local checked = box.GetCheckedTexture and box:GetCheckedTexture()
-      if checked and not (o and o.stockCheck) then
+      -- Only when asked (o.accentCheck): the toolkit paints its own accent check, and tinting Blizzard's gold
+      -- check texture instead gives a muddy gold rather than EUI's tan check.
+      if checked and o and o.accentCheck then
         local r, g, b = self.S.GetAccentColor()
         checked:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
         checked:SetVertexColor(r, g, b, 1)
