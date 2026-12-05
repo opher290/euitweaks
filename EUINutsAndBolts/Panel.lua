@@ -32,11 +32,6 @@ local function buildQoL(pageName, parent, yOffset)
         "Adds a tab above What's Training? that opens the Patterns page of Crafter's Journal. Needs Crafter's Journal.")
     y = y - h
     _, h = W:SectionHeader(parent, "SKINS", y); y = y - h
-    _, h = W:Toggle(parent, "Skin What's Training? with EllesmereUI", y,
-        function() return ns.IsEnabled("skinWhatsTraining") end,
-        function(v) ns.SetEnabled("skinWhatsTraining", v); EllesmereUI:RefreshPage() end,
-        "Gives the /wt window EllesmereUI's look. Needs What's Training?. Reload the UI after turning it on.")
-    y = y - h
     _, h = W:Toggle(parent, "Skin LFG Forever with EllesmereUI", y,
         function() return ns.IsEnabled("skinLFG") end,
         function(v) ns.SetEnabled("skinLFG", v); EllesmereUI:RefreshPage() end,
@@ -76,7 +71,7 @@ register()
 SLASH_EUINUTSANDBOLTS1 = "/nuts"
 SlashCmdList.EUINUTSANDBOLTS = function(msg)
     if msg and msg:lower():match("^%s*status") then
-        local keys = { "skinWhatsTraining", "skinLFG", "skinCJ", "skinAuctionator" }
+        local keys = { "patternsTab", "skinLFG", "skinCJ", "skinAuctionator" }
         for _, key in ipairs(keys) do
             ns.Print(key .. ": " .. (ns.IsEnabled(key) and "on" or "off"))
         end
