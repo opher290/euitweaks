@@ -10,8 +10,15 @@ local mod = ns.RegisterModule("skinWhatsTraining", { name = "What's Training? sk
 
 local skin -- the S table EUI hands us
 
+ns.skinLog = ns.skinLog or {}
+local log = {}
+ns.skinLog.WhatsTraining = log
+
+-- Runs one paint call; a failure is kept for /nuts status instead of stopping the rest.
 local function safe(fn, ...)
-    if fn then pcall(fn, ...) end
+    if not fn then log[#log + 1] = "missing call"; return end
+    local ok, err = pcall(fn, ...)
+    if not ok then log[#log + 1] = tostring(err) end
 end
 
 local function paintList(list)
@@ -23,8 +30,11 @@ end
 
 local function paint()
     local f = _G[FRAME]
+    log.frameFound = f ~= nil
+    log.haveToolkit = skin ~= nil
     if not f or f.nutsSkinned or not skin then return false end
     f.nutsSkinned = true
+    log.painted = true
     safe(skin.Shell, f)
     safe(skin.CloseButton, _G[FRAME .. "Close"])
     if f.Title then safe(skin.Font, f.Title) end
@@ -52,9 +62,12 @@ end
 
 -- EUI calls this once per session when third-party skinning is on for this addon.
 function mod:Install()
-    if not (EllesmereUI and EllesmereUI.RegisterSkin) then return end
+    log.installed = true
+    if not (EllesmereUI and EllesmereUI.RegisterSkin) then log.noRegisterSkin = true; return end
+    log.registered = true
     EllesmereUI.RegisterSkin("WhatsTraining", function(S)
         skin = S
+        log.toolkitApi = S.apiVersion
         watch()
     end)
 end

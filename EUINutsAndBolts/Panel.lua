@@ -68,6 +68,21 @@ end
 register()
 
 SLASH_EUINUTSANDBOLTS1 = "/nuts"
-SlashCmdList.EUINUTSANDBOLTS = function()
+SlashCmdList.EUINUTSANDBOLTS = function(msg)
+    if msg and msg:lower():match("^%s*status") then
+        local keys = { "skinWhatsTraining", "skinLFG", "skinCJ", "skinAuctionator" }
+        for _, key in ipairs(keys) do
+            ns.Print(key .. ": " .. (ns.IsEnabled(key) and "on" or "off"))
+        end
+        ns.Print("EUI RegisterSkin: " .. tostring(EllesmereUI and EllesmereUI.RegisterSkin ~= nil))
+        for addon, log in pairs(ns.skinLog or {}) do
+            local parts = {}
+            for k, v in pairs(log) do
+                if type(k) == "number" then parts[#parts + 1] = "error: " .. v else parts[#parts + 1] = k .. "=" .. tostring(v) end
+            end
+            ns.Print(addon .. ": " .. (#parts > 0 and table.concat(parts, "; ") or "nothing recorded"))
+        end
+        return
+    end
     if EllesmereUI and EllesmereUI.OpenPlugin then EllesmereUI.OpenPlugin(PLUGIN_ID) end
 end
