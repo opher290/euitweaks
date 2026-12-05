@@ -25,6 +25,12 @@ local function buildQoL(pageName, parent, yOffset)
         function() return ns.Config("carrot").announce end,
         function(v) ns.Config("carrot").announce = v end)
     y = y - h
+    _, h = W:SectionHeader(parent, "PROFESSIONS", y); y = y - h
+    _, h = W:Toggle(parent, "Add a Patterns shortcut tab to the profession window", y,
+        function() return ns.IsEnabled("patternsTab") end,
+        function(v) ns.SetEnabled("patternsTab", v); EllesmereUI:RefreshPage() end,
+        "Adds a tab above What's Training? that opens the Patterns page of Crafter's Journal. Needs Crafter's Journal.")
+    y = y - h
     _, h = W:SectionHeader(parent, "SKINS", y); y = y - h
     _, h = W:Toggle(parent, "Skin What's Training? with EllesmereUI", y,
         function() return ns.IsEnabled("skinWhatsTraining") end,

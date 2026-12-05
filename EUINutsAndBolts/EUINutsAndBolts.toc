@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: EUI Nuts & Bolts
 ## Notes: Extra quality-of-life options for EllesmereUI. Everything is off until you turn it on.
-## Version: 0.3.1
+## Version: 0.4.0
 ## Dependencies: EllesmereUI
 ## OptionalDeps: WhatsTraining, Auctionator, CraftersJournal, LFGForever
 ## SavedVariables: EUINutsAndBoltsDB
@@ -10,6 +10,7 @@
 Core.lua
 Skin.lua
 Modules\CarrotOnAStick.lua
+Modules\PatternsTab.lua
 Modules\SkinWhatsTraining.lua
 Modules\SkinLFGForever.lua
 Modules\SkinCraftersJournal.lua
