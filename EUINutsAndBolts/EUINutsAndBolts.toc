@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: EUI Nuts & Bolts
 ## Notes: Extra quality-of-life options for EllesmereUI. Everything is off until you turn it on.
-## Version: 0.1.0
+## Version: 0.2.0
 ## Dependencies: EllesmereUI
 ## OptionalDeps: WhatsTraining, Auctionator, CraftersJournal
 ## SavedVariables: EUINutsAndBoltsDB
