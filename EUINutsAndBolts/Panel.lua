@@ -31,6 +31,21 @@ local function buildQoL(pageName, parent, yOffset)
         function(v) ns.SetEnabled("skinWhatsTraining", v); EllesmereUI:RefreshPage() end,
         "Gives the /wt window EllesmereUI's look. Needs What's Training?. Reload the UI after turning it on.")
     y = y - h
+    _, h = W:Toggle(parent, "Skin LFG Forever with EllesmereUI", y,
+        function() return ns.IsEnabled("skinLFG") end,
+        function(v) ns.SetEnabled("skinLFG", v); EllesmereUI:RefreshPage() end,
+        "Gives the /lfg window EllesmereUI's look. Needs LFG Forever. Reload the UI after turning it off.")
+    y = y - h
+    _, h = W:Toggle(parent, "Skin Crafter's Journal popups with EllesmereUI", y,
+        function() return ns.IsEnabled("skinCJ") end,
+        function(v) ns.SetEnabled("skinCJ", v); EllesmereUI:RefreshPage() end,
+        "Skins the popups Crafter's Journal attaches to the profession window, the auction house and merchants. Needs Crafter's Journal.")
+    y = y - h
+    _, h = W:Toggle(parent, "Skin Auctionator with EllesmereUI", y,
+        function() return ns.IsEnabled("skinAuctionator") end,
+        function(v) ns.SetEnabled("skinAuctionator", v); EllesmereUI:RefreshPage() end,
+        "Skins Auctionator's tabs, buttons and lists in the auction house. Needs Auctionator.")
+    y = y - h
     return math.abs(y)
 end
 
