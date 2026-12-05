@@ -72,6 +72,10 @@ function Kit.New(opts)
   k.opts = opts
   k.skinned = setmetatable({}, { __mode = "k" })
   k.pending = {}
+  -- Kept for /nuts status: what ran, what failed.
+  ns.skinLog = ns.skinLog or {}
+  k.log = { counts = {} }
+  ns.skinLog[opts.key] = k.log
   return k
 end
 
@@ -127,8 +131,10 @@ function Kit:Start()
   local o = self.opts
   if not self.registered and hasEUI() and self:HasTargets() then
     self.registered = true
+    self.log.registered = true
     _G.EllesmereUI.RegisterSkin(o.skinName, function(toolkit)
       self.S = toolkit
+      self.log.toolkit = toolkit.apiVersion
       if o.ready then o.ready(self) end
     end)
   end
@@ -160,7 +166,12 @@ function Kit:Once(frame, key, fn)
   if not seen then seen = {}; self.skinned[frame] = seen end
   if seen[key] then return false end
   seen[key] = true
-  pcall(fn, frame)
+  local ok, err = pcall(fn, frame)
+  local log = self.log
+  if log then
+    log.counts[key] = (log.counts[key] or 0) + 1
+    if not ok and #log < 8 then log[#log + 1] = key .. ": " .. tostring(err) end
+  end
   return true
 end
 
@@ -416,16 +427,24 @@ end
 function Kit:Track(roots)
   if self.ticker or not (C_Timer and C_Timer.NewTicker) then return end
   local hookedFrames = setmetatable({}, { __mode = "k" })
+  local function paintLogged(r, f)
+    local ok, err = pcall(r.paint, self, f)
+    self.log.paints = (self.log.paints or 0) + 1
+    if not ok and #self.log < 8 then self.log[#self.log + 1] = r.name .. " paint: " .. tostring(err) end
+  end
   local function check()
+    self.log.canRun = self:CanRun() and true or false
+    self.log.blocker = self:Blocker()
     if not self:CanRun() then return end
     for _, r in ipairs(roots) do
       local f = _G[r.name]
+      self.log["found_" .. r.name] = f ~= nil
       if f and not hookedFrames[f] then
         hookedFrames[f] = true
         f:HookScript("OnShow", function()
-          if self:CanRun() then self:Later(r.paint, self, f); C_Timer.After(0.4, function() if self:CanRun() then pcall(r.paint, self, f) end end) end
+          if self:CanRun() then self:Later(r.paint, self, f); C_Timer.After(0.4, function() if self:CanRun() then paintLogged(r, f) end end) end
         end)
-        pcall(r.paint, self, f)
+        paintLogged(r, f)
       end
     end
   end
