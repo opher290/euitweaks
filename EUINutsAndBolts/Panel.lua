@@ -135,6 +135,12 @@ register()
 
 SLASH_EUINUTSANDBOLTS1 = "/nuts"
 SlashCmdList.EUINUTSANDBOLTS = function(msg)
+    if msg and msg:lower():match("^%s*sitdebug") then
+        ns.sitDebugOn = not ns.sitDebugOn
+        if ns.MountSitDebug then ns.MountSitDebug(ns.sitDebugOn) end
+        ns.Print("sit debug " .. (ns.sitDebugOn and "on: type /sit, and it prints which route saw it" or "off"))
+        return
+    end
     if msg and msg:lower():match("^%s*status") then
         local keys = { "mountLogic", "mountStars", "lfgTabs", "skinLFG", "skinCJ", "skinAuctionator" }
         for _, key in ipairs(keys) do

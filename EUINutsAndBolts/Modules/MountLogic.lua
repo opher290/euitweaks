@@ -127,16 +127,52 @@ function ns.MountPickupMacro()
     PickupMacro(index)
 end
 
+local sitDebug = false
+function ns.MountSitDebug(on) sitDebug = on and true or false end
+
+local function TrySitDismount(via)
+    if sitDebug then ns.Print("sit seen via " .. via) end
+    local c = ns.Config("mountLogic")
+    if not (ns.IsEnabled("mountLogic") and c.key and c.sitDismount) then return end
+    if InCombatLockdown() or not IsMounted() then return end
+    Dismount()
+end
+
+local function IsSitText(text)
+    if type(text) ~= "string" then return false end
+    local cmd = text:match("^%s*/(%a+)")
+    return cmd ~= nil and cmd:lower() == "sit"
+end
+
+-- /sit can arrive through three doors, depending on how it was typed: the emote function, the chat box, or a
+-- macro line. All three are watched; whichever fires first dismounts (a second call is harmless).
 local function InstallSitHook()
     if sitHooked then return end
     sitHooked = true
-    hooksecurefunc("DoEmote", function(token)
-        if type(token) ~= "string" or token:upper() ~= "SIT" then return end
-        local c = ns.Config("mountLogic")
-        if not (ns.IsEnabled("mountLogic") and c.key and c.sitDismount) then return end
-        if InCombatLockdown() or not IsMounted() then return end
-        Dismount()
-    end)
+    if type(DoEmote) == "function" then
+        hooksecurefunc("DoEmote", function(token)
+            if type(token) == "string" and token:upper() == "SIT" then TrySitDismount("DoEmote") end
+        end)
+    end
+    if type(ChatEdit_ParseText) == "function" then
+        hooksecurefunc("ChatEdit_ParseText", function(editBox)
+            if editBox and editBox.GetText and IsSitText(editBox:GetText()) then TrySitDismount("chat box") end
+        end)
+    end
+    if type(ChatEdit_SendText) == "function" then
+        hooksecurefunc("ChatEdit_SendText", function(editBox)
+            if editBox and editBox.GetText and IsSitText(editBox:GetText()) then TrySitDismount("chat send") end
+        end)
+    end
+    if type(RunMacroText) == "function" then
+        hooksecurefunc("RunMacroText", function(text)
+            if type(text) == "string" then
+                for line in text:gmatch("[^\r\n]+") do
+                    if IsSitText(line) then TrySitDismount("macro") break end
+                end
+            end
+        end)
+    end
 end
 
 -- Called by the options after any change (and on enable/disable).
