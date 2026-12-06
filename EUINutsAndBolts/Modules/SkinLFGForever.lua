@@ -84,8 +84,20 @@ local function extras(k, f, depth)
     end
 end
 
+-- Vanilla buttons are slim; LFG Forever's Search and Role Check are about a third taller. Trimmed once, centred
+-- on the row so nothing moves.
+local function slimButtons(k, f)
+    local panel = f.Content and f.Content.FilterPanel
+    for _, name in ipairs({ "SearchButton", "RoleCheckButton" }) do
+        local b = panel and panel[name]
+        if b then
+            k:Once(b, "slim", function(btn) btn:SetHeight(math.floor(btn:GetHeight() * 0.75 + 0.5)) end)
+        end
+    end
+end
+
 local function window(k, f)
-    k:Window(f)
+    k:Window(f, { topBar = true })
     local c, S = f.Content, k.S
     if c and S then
         -- Same steps as EUI's own Professions window: fade the portrait frame's metal edge and fill, house
@@ -102,6 +114,7 @@ local function window(k, f)
     k:Scan(f, 0)
     pcall(extras, k, f, 0)
     pcall(watchRows, k, f)
+    pcall(slimButtons, k, f)
 end
 
 local ROOTS = { { name = "LFGForeverFrame", paint = window } }

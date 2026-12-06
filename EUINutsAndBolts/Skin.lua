@@ -192,13 +192,18 @@ function Kit:Button(b)
     local S = self.S
     S.Button(btn)
     S.StateButtonLabel(btn)
-    -- The toolkit follows OnEnable/OnDisable; addons often call SetEnabled, which leaves the label stuck grey.
+    -- The toolkit follows OnEnable/OnDisable; addons often call SetEnabled, SetText or set a font object again,
+    -- which leaves the label gold or stuck grey. White when clickable, grey when not, re-applied on each of those.
     local lab = btn.Text or (btn.GetFontString and btn:GetFontString())
-    if lab and btn.SetEnabled then
+    if lab then
       local function reflect()
-        if btn:IsEnabled() then S.White(lab) else lab:SetTextColor(0.5, 0.5, 0.5) end
+        if btn:IsEnabled() then lab:SetTextColor(1, 1, 1) else lab:SetTextColor(0.5, 0.5, 0.5) end
       end
-      hooksecurefunc(btn, "SetEnabled", reflect)
+      for _, m in ipairs({ "SetEnabled", "Enable", "Disable", "SetText", "SetTextToFit" }) do
+        if btn[m] then hooksecurefunc(btn, m, reflect) end
+      end
+      if lab.SetFontObject then hooksecurefunc(lab, "SetFontObject", reflect) end
+      btn:HookScript("OnShow", reflect)
       reflect()
     end
   end)
@@ -430,7 +435,7 @@ end
 -- A whole window of another addon: the shell (or flat panel), its close button and everything inside.
 function Kit:Window(frame, o)
   if not frame then return end
-  self:Panel(frame, { shell = true, noTopBar = true, noBorder = o and o.noBorder })
+  self:Panel(frame, { shell = true, noTopBar = not (o and o.topBar), noBorder = o and o.noBorder })
   self:Scan(frame, 0)
 end
 
