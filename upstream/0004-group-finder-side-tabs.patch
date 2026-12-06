@@ -1,0 +1,32 @@
+From 2d851f2455c8d38ca1d23de24e7e14ffe0b111f2 Mon Sep 17 00:00:00 2001
+From: x <x@x>
+Date: Sun, 6 Dec 2026 05:30:47 +0000
+Subject: [PATCH] Group Finder (Forever): leave the three side tabs in their
+ native art
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LhNAHMYr5iCXFyQ3iNMu3p
+---
+ .../EllesmereUIBlizzardSkin_GroupFinderForever.lua          | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_GroupFinderForever.lua b/EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_GroupFinderForever.lua
+index 3221917e8..d76377248 100644
+--- a/EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_GroupFinderForever.lua
++++ b/EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_GroupFinderForever.lua
+@@ -476,8 +476,10 @@ local function Skin_LFGVanilla()
+         if v then WSkin.ControlsIn(v) end
+     end
+ 
+-    -- Side view tabs.
+-    for _, tn in ipairs(SIDE_TABS) do WSkin.SideTab(f[tn]) end
++    -- Side view tabs: left in their native art. The house SideTab style fades the metal background and covers
++    -- the tab with a dark rim, which left these three hollow beside the Professions window's tabs, and it was
++    -- applied again each time the window was opened another way. An explicit false changes nothing.
++    for _, tn in ipairs(SIDE_TABS) do WSkin.SideTab(f[tn], false) end
+ 
+     -- "More details" comment box: its border is loose BACKGROUND textures on the
+     -- ScrollFrame wrapper, so the wrapper gets the dark fill and border; the inner
+-- 
+2.43.0
+

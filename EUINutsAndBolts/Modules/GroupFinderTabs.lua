@@ -8,11 +8,15 @@ local mod = ns.RegisterModule("lfgTabs", { name = "Looking For Group tabs" })
 local KEYS = { "ListingTab", "BrowsingTab", "WhoListingTab" }
 local frame
 
-local function restoreTab(tab)
+local function restoreTab(tab, selected)
     if not tab then return end
     if tab.Background then tab.Background:SetAlpha(1) end
-    if tab.TabGlow then tab.TabGlow:SetVertexColor(1, 1, 1, 1) end
-    if tab.SelectedTexture then tab.SelectedTexture:SetVertexColor(1, 1, 1) end
+    -- EUI keeps the selected art on every tab and hides it under its dark rim; with the rim gone, only the
+    -- tab that is the current view may show it.
+    if tab.SelectedTexture then
+        tab.SelectedTexture:SetVertexColor(1, 1, 1)
+        tab.SelectedTexture:SetShown(selected)
+    end
     for _, r in ipairs({ tab:GetRegions() }) do
         if r ~= tab.SelectedTexture and r.GetAtlas and r:GetAtlas() == "common-sidetab-hover" then
             local cr, cg, cb = r:GetVertexColor()
@@ -23,7 +27,7 @@ end
 
 local function restoreAll()
     if not (frame and ns.IsEnabled("lfgTabs")) then return end
-    for _, key in ipairs(KEYS) do pcall(restoreTab, frame[key]) end
+    for i, key in ipairs(KEYS) do pcall(restoreTab, frame[key], frame.selectedTab == i) end
 end
 
 local function build()
