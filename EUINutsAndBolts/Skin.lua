@@ -420,15 +420,19 @@ end
 
 -- Walks a frame and paints everything inside it. Depth and size are capped so a long pooled list stays cheap, and
 -- a frame already painted costs one table lookup.
-function Kit:Scan(root, depth)
+function Kit:Scan(root, depth, budget)
   if not root or not self.S then return end
   depth = depth or 0
-  if depth > 9 then return end
+  -- Big windows (LFG Forever's filter column is a scroll child inside sections inside rows) nest deeper than ten
+  -- levels, so the depth cap is generous and a node budget keeps one pass cheap.
+  budget = budget or { n = 0 }
+  if depth > 24 or budget.n > 4000 then return end
   local children = { root:GetChildren() }
   for i = 1, math.min(#children, 400) do
     local c = children[i]
+    budget.n = budget.n + 1
     pcall(self.Child, self, c)
-    self:Scan(c, depth + 1)
+    self:Scan(c, depth + 1, budget)
   end
 end
 
