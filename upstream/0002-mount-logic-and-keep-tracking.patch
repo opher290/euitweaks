@@ -11,10 +11,10 @@ index f4cd583..ac05846 100644
 +EllesmereUIForeverEssentials_MountLogic.lua
 diff --git a/EllesmereUIForeverEssentials/EllesmereUIForeverEssentials_MountLogic.lua b/EllesmereUIForeverEssentials/EllesmereUIForeverEssentials_MountLogic.lua
 new file mode 100644
-index 0000000..036e8b3
+index 0000000..89f62db
 --- /dev/null
 +++ b/EllesmereUIForeverEssentials/EllesmereUIForeverEssentials_MountLogic.lua
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,279 @@
 +if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_ClientGate.lua)
 +-------------------------------------------------------------------------------
 +--  EllesmereUIForeverEssentials_MountLogic.lua
@@ -48,12 +48,26 @@ index 0000000..036e8b3
 +-------------------------------------------------------------------------------
 +--  Picking a mount
 +-------------------------------------------------------------------------------
-+-- Favorites are account-wide: EllesmereUIDB.mountFavs[mountID] = true.
++-- Favorites: EllesmereUIDB.mountFavs[mountID] = true, account-wide; with Favorites per
++-- Character on (EllesmereUIDB.mountFavsOwn), this character's own table in the roster.
++-- create builds the table when it is missing. Used by the favorites popup too.
++function EllesmereUI._MountFavs(create)
++    if EllesmereUIDB and EllesmereUIDB.mountFavsOwn then
++        return EllesmereUI.CharData("mountFavs", create)
++    end
++    if create then
++        if not EllesmereUIDB then EllesmereUIDB = {} end
++        EllesmereUIDB.mountFavs = EllesmereUIDB.mountFavs or {}
++    end
++    return EllesmereUIDB and EllesmereUIDB.mountFavs
++end
++
++-- Pool and favorites:
 +-- Pool (EllesmereUIDB.mountPool): nil = favorites when any are usable, else any
 +-- usable mount; "favsOnly" = favorites only; "any" = every usable mount.
 +-- Returns a random usable collected mount ID, or nil when the pool is empty.
 +local function PickMount()
-+    local favs = EllesmereUIDB and EllesmereUIDB.mountFavs
++    local favs = EllesmereUI._MountFavs(false)
 +    local pool = EllesmereUIDB and EllesmereUIDB.mountPool
 +    local all, fav = {}, {}
 +    for _, id in ipairs(C_MountJournal.GetMountIDs()) do
@@ -281,24 +295,24 @@ index 0000000..036e8b3
 +    if EllesmereUIDB and EllesmereUIDB.mountKey then EllesmereUI._applyMountLogic() end
 +end)
 diff --git a/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua b/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
-index 0593456..8a94a1c 100644
+index 0593456..080447b 100644
 --- a/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
 +++ b/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
-@@ -163,6 +163,255 @@ local function NameFormatSources()
+@@ -163,6 +163,254 @@ local function NameFormatSources()
      return list
  end
  
 +-------------------------------------------------------------------------------
 +--  FAVORITE MOUNTS popup (WoW Forever). Opened from the Mount Key cog. A
 +--  searchable checklist of the collected mounts; changes apply as you click and
-+--  are stored account-wide in EllesmereUIDB.mountFavs. The icon at the bottom
++--  are stored account-wide or per character (mountFavsOwn) in EllesmereUIDB.mountFavs. The icon at the bottom
 +--  can be dragged onto an action bar (a macro that clicks the Mount Key button).
 +-------------------------------------------------------------------------------
 +local mountFavPopup
 +
 +local function MountFavCount()
 +    local n = 0
-+    for _ in pairs((EllesmereUIDB and EllesmereUIDB.mountFavs) or {}) do n = n + 1 end
++    for _ in pairs((EllesmereUI._MountFavs and EllesmereUI._MountFavs(false)) or {}) do n = n + 1 end
 +    return n
 +end
 +
@@ -376,7 +390,7 @@ index 0593456..8a94a1c 100644
 +        local rows = {}
 +        local function Refresh()
 +            local filter = (search:GetText() or ""):lower()
-+            local favs = EllesmereUIDB and EllesmereUIDB.mountFavs or {}
++            local favs = (EllesmereUI._MountFavs and EllesmereUI._MountFavs(false)) or {}
 +            local y = 0
 +            for _, row in ipairs(rows) do
 +                if filter == "" or row._name:lower():find(filter, 1, true) then
@@ -439,11 +453,9 @@ index 0593456..8a94a1c 100644
 +                row:SetScript("OnEnter", function() lbl:SetTextColor(1, 1, 1, 1) end)
 +                row:SetScript("OnLeave", function() lbl:SetTextColor(1, 1, 1, 0.75) end)
 +                row:SetScript("OnClick", function()
-+                    if not EllesmereUIDB then EllesmereUIDB = {} end
-+                    EllesmereUIDB.mountFavs = EllesmereUIDB.mountFavs or {}
-+                    local t = EllesmereUIDB.mountFavs
++                    local t = EllesmereUI._MountFavs(true)
++                    if not t then return end
 +                    if t[m.id] then t[m.id] = nil else t[m.id] = true end
-+                    if next(t) == nil then EllesmereUIDB.mountFavs = nil end
 +                    Refresh()
 +                    if EllesmereUI._mountFavChanged then EllesmereUI._mountFavChanged() end
 +                end)
@@ -464,7 +476,8 @@ index 0593456..8a94a1c 100644
 +        clearBtn:SetScript("OnEnter", function() clearLbl:SetTextColor(1, 1, 1, 0.8) end)
 +        clearBtn:SetScript("OnLeave", function() clearLbl:SetTextColor(1, 1, 1, 0.45) end)
 +        clearBtn:SetScript("OnClick", function()
-+            if EllesmereUIDB then EllesmereUIDB.mountFavs = nil end
++            local t = EllesmereUI._MountFavs(false)
++            if t then wipe(t) end
 +            Refresh()
 +            if EllesmereUI._mountFavChanged then EllesmereUI._mountFavChanged() end
 +        end)
@@ -540,22 +553,25 @@ index 0593456..8a94a1c 100644
  _G._EUI_BuildForeverGeneralPage = function(pageName, parent, yOffset)
      local W = EllesmereUI.Widgets
      local SU, CS, CT = EllesmereUI._SpellUprank, EllesmereUI._ClassicSpellbook, EllesmereUI._ClassicTalents
-@@ -916,5 +1165,99 @@ _G._EUI_BuildForeverGeneralPage = function(pageName, parent, yOffset)
-         BLANK()
-     );  y = y - h
+@@ -307,6 +555,104 @@ _G._EUI_BuildForeverGeneralPage = function(pageName, parent, yOffset)
+         );  y = y - h
+     end
  
-+    ---------------------------------------------------------------------------
-+    --  MOUNT LOGIC (EllesmereUIForeverEssentials_MountLogic.lua)
-+    ---------------------------------------------------------------------------
-+    _, h = W:Spacer(parent, y, 20);  y = y - h
-+    hdr, h = W:SectionHeader(parent, "MOUNT LOGIC", y);  y = y - h
-+
-+    -- Mount Key (keybind, its options in the cog). Unbound, Mount Logic is off.
++    -- Mount Key (keybind, its options in the cog) | Favorites per Character
++    -- (EllesmereUIForeverEssentials_MountLogic.lua). Unbound, Mount Logic is off.
 +    local mountRow
 +    mountRow, h = W:DualRow(parent, y,
 +        { type = "label", text = "Mount Key",
 +          tooltip = "Summons a random mount, or dismounts you when mounted. Not in combat." },
-+        BLANK()
++        { type = "toggle", text = "Mount Favorites per Character",
++          tooltip = "Off: one favorites list for the whole account. On: this character keeps its own.",
++          disabled = function() return not (EllesmereUIDB and EllesmereUIDB.mountKey) end,
++          disabledTooltip = "Mount Key",
++          getValue = function() return EllesmereUIDB and EllesmereUIDB.mountFavsOwn or false end,
++          setValue = function(v)
++              if not EllesmereUIDB then EllesmereUIDB = {} end
++              EllesmereUIDB.mountFavsOwn = v or nil
++          end }
 +    );  y = y - h
 +    do
 +        local rgn = mountRow._leftRegion
@@ -638,8 +654,10 @@ index 0593456..8a94a1c 100644
 +        })
 +    end
 +
-     return math.abs(y)
- end
++
+     local LZ = EllesmereUI._LFGZones
+     _, h = W:DualRow(parent, y,
+         { type = "toggle", text = "Show Player Zones in LFG",
 diff --git a/EllesmereUIOptions/EUI_QoL_Options.lua b/EllesmereUIOptions/EUI_QoL_Options.lua
 index b15814b..6aeea11 100644
 --- a/EllesmereUIOptions/EUI_QoL_Options.lua
@@ -710,14 +728,14 @@ index b15814b..6aeea11 100644
  
          _, h = W:Spacer(parent, y, 20);  y = y - h
 diff --git a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
-index ee3946d..55189a3 100644
+index ee3946d..5a5c117 100644
 --- a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 +++ b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 @@ -84,6 +84,8 @@ local function ResetAllNow()
          "persistSignupNote", "signupNote", "hideBlizzardPartyFrame",
          "instanceResetAnnounce", "instanceResetAnnounceMsg",
          "macroFactory",
-+        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount", "mountFavs", "mountPool",
++        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount", "mountFavs", "mountFavsOwn", "mountPool",
 +        "keepTracking", "keepTrackingSpell", "keepTrackingMessage", "keepTrackingMana",
          -- The backup list and its settings (Global Settings > General): a
          -- backup restore leaves the settings out, so a reset would turn them
