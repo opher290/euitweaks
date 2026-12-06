@@ -37,12 +37,34 @@ local function restoreTab(tab, selected)
     end
 end
 
-local function restore(w)
+local restore
+local hooked = setmetatable({}, { __mode = "k" })
+
+-- Switching view re-checks the tabs and EUI repaints its styling on the new view, so each tab's own SetChecked
+-- (and the window's selectedTab change) triggers one debounced restore a frame later.
+local function watch(w, tab)
+    if hooked[tab] then return end
+    hooked[tab] = true
+    local pending
+    local function again()
+        if pending then return end
+        pending = true
+        C_Timer.After(0, function() pending = false; restore(w) end)
+        C_Timer.After(0.3, function() restore(w) end)
+    end
+    if tab.SetChecked then hooksecurefunc(tab, "SetChecked", again) end
+    if tab.Show then hooksecurefunc(tab, "Show", again) end
+end
+
+restore = function(w)
     local f = _G[w.frame]
     if not (f and ns.IsEnabled("lfgTabs")) then return end
     for i, key in ipairs(w.keys) do
         local tab = f[key]
-        if tab then pcall(restoreTab, tab, w.selected(f, i, tab)) end
+        if tab then
+            watch(w, tab)
+            pcall(restoreTab, tab, w.selected(f, i, tab))
+        end
     end
 end
 
