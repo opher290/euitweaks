@@ -11,7 +11,7 @@ index f4cd583..ac05846 100644
 +EllesmereUIForeverEssentials_MountLogic.lua
 diff --git a/EllesmereUIForeverEssentials/EllesmereUIForeverEssentials_MountLogic.lua b/EllesmereUIForeverEssentials/EllesmereUIForeverEssentials_MountLogic.lua
 new file mode 100644
-index 0000000..89f62db
+index 0000000..17c428d
 --- /dev/null
 +++ b/EllesmereUIForeverEssentials/EllesmereUIForeverEssentials_MountLogic.lua
 @@ -0,0 +1,279 @@
@@ -186,7 +186,7 @@ index 0000000..89f62db
 +    end
 +    local d = EllesmereUI.CharData("mountCarrot", false)
 +    local swapped = d and d.slot
-+    local want = EllesmereUIDB and EllesmereUIDB.mountCarrot and EllesmereUIDB.mountKey
++    local want = EllesmereUIDB and EllesmereUIDB.mountCarrot and EllesmereUIDB.mountLogic and EllesmereUIDB.mountKey
 +        and IsMounted() and not UnitOnTaxi("player")
 +    busy = true
 +    if want and not swapped then EquipCarrot()
@@ -228,7 +228,7 @@ index 0000000..89f62db
 +        return
 +    end
 +    ClearOverrideBindings(button)
-+    local key = EllesmereUIDB and EllesmereUIDB.mountKey
++    local key = EllesmereUIDB and EllesmereUIDB.mountLogic and EllesmereUIDB.mountKey
 +    if key then
 +        -- A wheel notch has no release, so a wheel key acts on its press.
 +        button:SetAttribute("useOnKeyDown", key:find("MOUSEWHEEL") and true or false)
@@ -262,14 +262,14 @@ index 0000000..89f62db
 +    sitHooked = true
 +    hooksecurefunc("DoEmote", function(token)
 +        if type(token) ~= "string" or token:upper() ~= "SIT" then return end
-+        if not (EllesmereUIDB and EllesmereUIDB.mountKey and EllesmereUIDB.mountSitDismount) then return end
++        if not (EllesmereUIDB and EllesmereUIDB.mountLogic and EllesmereUIDB.mountKey and EllesmereUIDB.mountSitDismount) then return end
 +        if InCombatLockdown() or not IsMounted() then return end
 +        Dismount()
 +    end)
 +end
 +
 +function EllesmereUI._applyMountLogic()
-+    local key = EllesmereUIDB and EllesmereUIDB.mountKey
++    local key = EllesmereUIDB and EllesmereUIDB.mountLogic and EllesmereUIDB.mountKey
 +    if key then BuildButton() end
 +    if key and EllesmereUIDB.mountSitDismount then InstallSitHook() end
 +    BindKey()
@@ -292,10 +292,10 @@ index 0000000..89f62db
 +login:RegisterEvent("PLAYER_LOGIN")
 +login:SetScript("OnEvent", function(self)
 +    self:UnregisterAllEvents()
-+    if EllesmereUIDB and EllesmereUIDB.mountKey then EllesmereUI._applyMountLogic() end
++    if EllesmereUIDB and EllesmereUIDB.mountLogic then EllesmereUI._applyMountLogic() end
 +end)
 diff --git a/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua b/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
-index 0593456..080447b 100644
+index 0593456..6a3338f 100644
 --- a/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
 +++ b/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
 @@ -163,6 +163,254 @@ local function NameFormatSources()
@@ -553,31 +553,30 @@ index 0593456..080447b 100644
  _G._EUI_BuildForeverGeneralPage = function(pageName, parent, yOffset)
      local W = EllesmereUI.Widgets
      local SU, CS, CT = EllesmereUI._SpellUprank, EllesmereUI._ClassicSpellbook, EllesmereUI._ClassicTalents
-@@ -307,6 +555,104 @@ _G._EUI_BuildForeverGeneralPage = function(pageName, parent, yOffset)
+@@ -307,6 +555,107 @@ _G._EUI_BuildForeverGeneralPage = function(pageName, parent, yOffset)
          );  y = y - h
      end
  
-+    -- Mount Key (keybind, its options in the cog) | Favorites per Character
-+    -- (EllesmereUIForeverEssentials_MountLogic.lua). Unbound, Mount Logic is off.
++    -- Mount Logic (toggle, its options in the cog) | Mount Key (keybind)
++    -- (EllesmereUIForeverEssentials_MountLogic.lua). On with no key bound does nothing.
 +    local mountRow
 +    mountRow, h = W:DualRow(parent, y,
-+        { type = "label", text = "Mount Key",
-+          tooltip = "Summons a random mount, or dismounts you when mounted. Not in combat." },
-+        { type = "toggle", text = "Mount Favorites per Character",
-+          tooltip = "Off: one favorites list for the whole account. On: this character keeps its own.",
-+          disabled = function() return not (EllesmereUIDB and EllesmereUIDB.mountKey) end,
-+          disabledTooltip = "Mount Key",
-+          getValue = function() return EllesmereUIDB and EllesmereUIDB.mountFavsOwn or false end,
++        { type = "toggle", text = "Mount Logic",
++          tooltip = "One key summons a random mount, or dismounts you when mounted. Not in combat.",
++          getValue = function() return EllesmereUIDB and EllesmereUIDB.mountLogic or false end,
 +          setValue = function(v)
 +              if not EllesmereUIDB then EllesmereUIDB = {} end
-+              EllesmereUIDB.mountFavsOwn = v or nil
-+          end }
++              EllesmereUIDB.mountLogic = v or nil
++              if EllesmereUI._applyMountLogic then EllesmereUI._applyMountLogic() end
++              EllesmereUI:RefreshPage()
++          end },
++        { type = "label", text = "Mount Key",
++          tooltip = "The key Mount Logic uses. Turn Mount Logic on to set it." }
 +    );  y = y - h
 +    do
-+        local rgn = mountRow._leftRegion
-+        local kbBtn
++        local rgn = mountRow._rightRegion
 +        if not EllesmereUI._prebuilding then
-+            local refresh
++            local kbBtn, refresh
 +            kbBtn, refresh = EllesmereUI.BuildKeybindButton(rgn, {
 +                w = 140, h = 30, font = 13, wheel = true, mouse = true,
 +                get = function() return EllesmereUIDB and EllesmereUIDB.mountKey end,
@@ -585,22 +584,21 @@ index 0593456..080447b 100644
 +                    if not EllesmereUIDB then EllesmereUIDB = {} end
 +                    EllesmereUIDB.mountKey = v
 +                    if EllesmereUI._applyMountLogic then EllesmereUI._applyMountLogic() end
-+                    EllesmereUI:RefreshPage()  -- the cog's disabled state
 +                end,
 +                tooltip = "Left-click, then press a key or scroll.\nRight-click to unbind.",
 +            })
 +            EllesmereUI.PanelPP.Point(kbBtn, "RIGHT", rgn, "RIGHT", -20, 0)
-+            EllesmereUI.RegisterWidgetRefresh(refresh)
++            local function dim()
++                local on = EllesmereUIDB and EllesmereUIDB.mountLogic
++                kbBtn:SetAlpha(on and 1 or 0.35)
++                kbBtn:EnableMouse(on and true or false)
++            end
++            dim()
++            EllesmereUI.RegisterWidgetRefresh(function() refresh(); dim() end)
 +        end
-+        EllesmereUI.BuildInlineCog(rgn, {
-+            title = "Mount Key",
++        EllesmereUI.BuildInlineCog(mountRow._leftRegion, {
++            title = "Mount Logic Settings",
 +            rows = {
-+                { type="toggle", label="Summon a Random Mount",
-+                  tooltip="Uses your favorites if you have any, otherwise any usable mount. Always on while a key is bound.",
-+                  get=function() return true end,
-+                  set=function() end,
-+                  disabled=function() return true end,
-+                  disabledTooltip="Always on while a key is bound." },
 +                { type="toggle", label="Equip Carrot on a Stick When Mounting",
 +                  tooltip="Equips the carrot from your bags while mounted and puts your gear back when you dismount. Never in combat.",
 +                  get=function() return EllesmereUIDB and EllesmereUIDB.mountCarrot or false end,
@@ -628,6 +626,13 @@ index 0593456..080447b 100644
 +                      if not EllesmereUIDB then EllesmereUIDB = {} end
 +                      EllesmereUIDB.mountPool = (v ~= "auto") and v or nil
 +                  end },
++                { type="toggle", label="Favorites per Character",
++                  tooltip="Off: one favorites list for the whole account. On: this character keeps its own.",
++                  get=function() return EllesmereUIDB and EllesmereUIDB.mountFavsOwn or false end,
++                  set=function(v)
++                      if not EllesmereUIDB then EllesmereUIDB = {} end
++                      EllesmereUIDB.mountFavsOwn = v or nil
++                  end },
 +                { type="button", label="Choose Favorite Mounts...",
 +                  tooltip="Choose favorites, and drag a Mount Button onto your action bars.",
 +                  action=function() ShowMountFavoritesPopup() end },
@@ -647,10 +652,8 @@ index 0593456..080447b 100644
 +                      EllesmereUIDB.mountMessages = (not v) and false or nil
 +                  end },
 +            },
-+            anchorTo = kbBtn,
-+            gap = 9,
-+            disabled = function() return not (EllesmereUIDB and EllesmereUIDB.mountKey) end,
-+            disabledTooltip = "Mount Key",
++            disabled = function() return not (EllesmereUIDB and EllesmereUIDB.mountLogic) end,
++            disabledTooltip = "Mount Logic",
 +        })
 +    end
 +
@@ -728,14 +731,14 @@ index b15814b..6aeea11 100644
  
          _, h = W:Spacer(parent, y, 20);  y = y - h
 diff --git a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
-index ee3946d..5a5c117 100644
+index ee3946d..44b3ef8 100644
 --- a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 +++ b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 @@ -84,6 +84,8 @@ local function ResetAllNow()
          "persistSignupNote", "signupNote", "hideBlizzardPartyFrame",
          "instanceResetAnnounce", "instanceResetAnnounceMsg",
          "macroFactory",
-+        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount", "mountFavs", "mountFavsOwn", "mountPool",
++        "mountKey", "mountLogic", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount", "mountFavs", "mountFavsOwn", "mountPool",
 +        "keepTracking", "keepTrackingSpell", "keepTrackingMessage", "keepTrackingMana",
          -- The backup list and its settings (Global Settings > General): a
          -- backup restore leaves the settings out, so a reset would turn them
