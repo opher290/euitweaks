@@ -134,59 +134,8 @@ local function previewStar()
     paint(star)
 end
 
--- Favorites only: a view filter. Whenever the journal installs a fresh list we swap in a copy holding only the
--- favourites; switching it off puts the journal's own list back. Nothing about the favourites themselves changes.
-local favsOnly, ours, original = false, setmetatable({}, { __mode = "k" }), nil
-
-local function applyFilter()
-    local sb = journal and journal.ScrollBox
-    if not sb or not sb.GetDataProvider then return end
-    local dp = sb:GetDataProvider()
-    if favsOnly then
-        if not dp or ours[dp] then return end
-        original = dp
-        local list, t = {}, favs() or {}
-        for _, el in dp:Enumerate() do
-            local id = idFromData(el)
-            if id and t[id] then list[#list + 1] = el end
-        end
-        local new = CreateDataProvider(list)
-        ours[new] = true
-        sb:SetDataProvider(new, ScrollBoxConstants.RetainScrollPosition)
-    elseif dp and ours[dp] and original then
-        sb:SetDataProvider(original, ScrollBoxConstants.RetainScrollPosition)
-        original = nil
-    end
-end
-
-local function filterBox()
-    if journal.EUINutsFavsOnly then journal.EUINutsFavsOnly:Show() return end
-    local anchor = journal.BottomLeftInset or journal.LeftInset
-    if not anchor then return end
-    local cb = CreateFrame("CheckButton", nil, journal, "UICheckButtonTemplate")
-    cb:SetSize(24, 24)
-    cb:SetPoint("LEFT", anchor, "LEFT", 10, 0)
-    cb:SetFrameLevel(anchor:GetFrameLevel() + 5)
-    cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cb.text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-    cb.text:SetText("Favorites only")
-    cb:SetChecked(favsOnly)
-    cb:SetScript("OnClick", function(self)
-        favsOnly = self:GetChecked() and true or false
-        applyFilter()
-        if journal.ScrollBox.GetDataProvider and not favsOnly and original == nil then
-            -- the journal rebuilds its own list on its next update
-            local sb = journal.ScrollBox
-            if sb.FullUpdate then sb:FullUpdate() end
-        end
-    end)
-    journal.EUINutsFavsOnly = cb
-end
-
 function mod.Refresh()
     if not journal or not journal.ScrollBox or not journal:IsShown() then return end
-    filterBox()
-    applyFilter()
     journal.ScrollBox:ForEachFrame(ensureStar)
     previewStar()
 end
@@ -230,10 +179,7 @@ function mod:OnEnable()
 end
 
 function mod:OnDisable()
-    favsOnly = false
-    pcall(applyFilter)
     if journal then
-        if journal.EUINutsFavsOnly then journal.EUINutsFavsOnly:Hide() end
         if journal.MountDisplay and journal.MountDisplay.EUINutsStar then journal.MountDisplay.EUINutsStar:Hide() end
     end
     if ticker then ticker:Cancel(); ticker = nil end
