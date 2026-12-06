@@ -67,6 +67,12 @@ end
 -- Tab strip: the toolkit paints each tab, and the selected one is told from the tab system's own state.
 local function syncTabs(S, ts)
     for _, tab in ipairs({ ts:GetChildren() }) do
+        -- Tab text: white when selected, soft grey otherwise (the stock disabled colour is nearly invisible here).
+        local lab = tab.Text or (tab.GetFontString and tab:GetFontString())
+        if lab and lab.SetTextColor and tab.tabID ~= nil then
+            local on = ts.selectedTabID == tab.tabID
+            lab:SetTextColor(on and 1 or 0.75, on and 1 or 0.75, on and 1 or 0.75)
+        end
         if tab.tabID ~= nil and S.SetTabSelection then
             pcall(S.SetTabSelection, tab, ts.selectedTabID == tab.tabID)
         end
@@ -121,13 +127,18 @@ local function window(k, f)
         if c.PortraitContainer then pcall(c.PortraitContainer.SetAlpha, c.PortraitContainer, 0) end
     end
     k:Close(f.CloseButton)
+    for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab", "BetterTab" }) do k:SideTab(f[key]) end
     k:Scan(f, 0)
     pcall(extras, k, f, 0)
     pcall(watchRows, k, f)
     pcall(slimButtons, k, f)
 end
 
-local ROOTS = { { name = "LFGForeverFrame", paint = window } }
+local ROOTS = {
+    { name = "LFGForeverFrame", paint = window },
+    -- The launcher tab LFG Forever adds under the vanilla Group Finder's own three.
+    { name = "LFGForeverBlizzardTab", paint = function(k, t) k:SideTab(t) end },
+}
 
 local function ready(k)
   if not k:CanRun() then return end
@@ -137,7 +148,7 @@ end
 kit = ns.SkinKit.New({
   key = "skinLFG", skinName = "LFG Forever", folder = "LFGForever", label = "LFG Forever", ready = ready,
   -- The 32 px role and class boxes: EUI's own Forever Group Finder skin passes exactly these.
-  checkOpts = { borderInset = 4, hover = 0.18 },
+  checkOpts = { borderInset = 4, hover = 0.18 }, goldLabels = true,
 })
 
 function mod:OnEnable()

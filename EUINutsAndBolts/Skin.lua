@@ -191,6 +191,9 @@ function Kit:Button(b)
   self:Once(b, "button", function(btn)
     local S = self.S
     S.Button(btn)
+    -- Gold labels (EUI's own profession buttons: Create, Create All): the toolkit and Blizzard's disabled grey are
+    -- left alone.
+    if self.opts and self.opts.goldLabels then return end
     S.StateButtonLabel(btn)
     -- The toolkit follows OnEnable/OnDisable; addons often call SetEnabled, SetText or set a font object again,
     -- which leaves the label gold or stuck grey. White when clickable, grey when not, re-applied on each of those.
@@ -206,6 +209,23 @@ function Kit:Button(b)
       btn:HookScript("OnShow", reflect)
       reflect()
     end
+  end)
+end
+
+-- Side tab (LargeSideTabButtonTemplate), the way EUI dresses the vanilla Group Finder's three: the metal
+-- background and glow faded, the selected art a light grey, and a dark rim over the selection.
+function Kit:SideTab(tab)
+  if not tab then return end
+  self:Once(tab, "sidetab", function(t)
+    local st = t.SelectedTexture
+    if not st then return end
+    local b = t:CreateTexture(nil, "OVERLAY", nil, -1)
+    b:SetAtlas("common-sidetab-hover")
+    b:SetAllPoints(st)
+    b:SetVertexColor(0, 0, 0)
+    if t.Background then t.Background:SetAlpha(0) end
+    if t.TabGlow then t.TabGlow:SetVertexColor(1, 1, 1, 0) end
+    st:SetVertexColor(0.90, 0.90, 0.92)
   end)
 end
 
@@ -393,14 +413,15 @@ end
 -- Paints one child by what it is. Returns true when it was something we know.
 function Kit:Child(c)
   local kind = c.GetObjectType and c:GetObjectType()
-  if kind == "Button" then
+  -- Drop-downs first: on some clients a DropdownButton reports "Button" as its object type.
+  if kind == "DropdownButton" or (c.GenerateMenu and c.SetupMenu) then
+    self:Dropdown(c)
+  elseif kind == "Button" then
     if isTab(c) then self:Tab(c)
     elseif isClose(c) then self:Close(c)
     elseif isRed(c) then self:Button(c)
     elseif ornate(c) then self:Panel(c, { inset = true })
     else return false end
-  elseif kind == "DropdownButton" or (c.GenerateMenu and c.SetupMenu) then
-    self:Dropdown(c)
   elseif kind == "CheckButton" then
     self:Checkbox(c)
   elseif kind == "EditBox" then
