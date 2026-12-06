@@ -65,16 +65,25 @@ end
 -- Inset panels (the filter column and the list column are InsetFrameTemplate: a marble Bg and a nine-slice edge)
 -- and tab strips (TabSystem), found by their template keys while walking the window.
 -- Tab strip: the toolkit paints each tab, and the selected one is told from the tab system's own state.
+local function tabSelected(ts, tab)
+    if ts.selectedTabID ~= nil and tab.tabID ~= nil then return ts.selectedTabID == tab.tabID end
+    if tab.IsSelected then
+        local ok, v = pcall(tab.IsSelected, tab)
+        if ok and v then return true end
+    end
+    if tab.isSelected then return true end
+    return tab.IsEnabled and not tab:IsEnabled() or false
+end
+
 local function syncTabs(S, ts)
     for _, tab in ipairs({ ts:GetChildren() }) do
+        local on = tabSelected(ts, tab)
+        if S.SetTabSelection then pcall(S.SetTabSelection, tab, on) end
         -- Tab text: white when selected, soft grey otherwise (the stock disabled colour is nearly invisible here).
         local lab = tab.Text or (tab.GetFontString and tab:GetFontString())
-        if lab and lab.SetTextColor and tab.tabID ~= nil then
-            local on = ts.selectedTabID == tab.tabID
-            lab:SetTextColor(on and 1 or 0.75, on and 1 or 0.75, on and 1 or 0.75)
-        end
-        if tab.tabID ~= nil and S.SetTabSelection then
-            pcall(S.SetTabSelection, tab, ts.selectedTabID == tab.tabID)
+        if lab and lab.SetTextColor then
+            local v = on and 1 or 0.75
+            lab:SetTextColor(v, v, v)
         end
     end
 end
@@ -92,9 +101,9 @@ extras = function(k, f, depth)
                 if tab.GetObjectType and tab:GetObjectType() == "Button" then k:Tab(tab) end
             end
             k:Once(ts, "tabsync", function(sys)
-                syncTabs(S, sys)
                 if sys.SetTab then hooksecurefunc(sys, "SetTab", function() syncTabs(S, sys) end) end
             end)
+            pcall(syncTabs, S, ts)
         end
         extras(k, c, depth + 1)
     end
@@ -107,7 +116,11 @@ slimButtons = function(k, f)
     for _, name in ipairs({ "SearchButton", "RoleCheckButton" }) do
         local b = panel and panel[name]
         if b then
-            k:Once(b, "slim", function(btn) btn:SetHeight(math.floor(btn:GetHeight() * 0.75 + 0.5)) end)
+            -- Same height as the drop-downs beside them, as in the stock window.
+            local dd = panel.CategoryDropdown or panel.ActivityDropdown
+            local h = (dd and dd:GetHeight() or 0)
+            if h < 20 or h > 40 then h = 25 end
+            b:SetHeight(h)
         end
     end
 end
