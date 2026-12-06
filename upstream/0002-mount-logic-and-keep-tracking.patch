@@ -295,7 +295,7 @@ index 0000000..17c428d
 +    if EllesmereUIDB and EllesmereUIDB.mountLogic then EllesmereUI._applyMountLogic() end
 +end)
 diff --git a/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua b/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
-index 0593456..6a3338f 100644
+index 0593456..bb253c8 100644
 --- a/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
 +++ b/EllesmereUIOptions/EUI_ForeverEssentials_General_Options.lua
 @@ -163,6 +163,254 @@ local function NameFormatSources()
@@ -570,7 +570,7 @@ index 0593456..6a3338f 100644
 +              if EllesmereUI._applyMountLogic then EllesmereUI._applyMountLogic() end
 +              EllesmereUI:RefreshPage()
 +          end },
-+        { type = "label", text = "Mount Key",
++        { type = "label", text = "Mount Logic Binding",
 +          tooltip = "The key Mount Logic uses. Turn Mount Logic on to set it." }
 +    );  y = y - h
 +    do
