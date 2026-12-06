@@ -1,8 +1,7 @@
 if EUI_CLIENT_BLOCKED then return end
--- Mounts tab favourite stars: one star on every row and on the preview panel of the Mounts tab. Click toggles the
--- mount in a favourites list kept in EllesmereUIDB.mountFavs[mountID] = true (nil when empty), account-wide, so
--- nothing else is needed for it to work. The Mounts frame has no global name in Forever, so it is found by walking
--- frames for the debug name.
+-- Mounts tab favourite stars: one star on every row of the Mounts list. Click toggles the mount in EllesmereUI's
+-- favourites list (EllesmereUIDB.mountFavs[mountID] = true). The list itself belongs to Mount Logic; this only draws
+-- and flips it. The Mounts frame has no global name in Forever, so it is found by walking frames for the debug name.
 local ADDON, ns = ...
 
 local mod = ns.RegisterModule("mountStars", { name = "Mount favourite stars" })
