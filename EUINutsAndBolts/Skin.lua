@@ -223,7 +223,7 @@ function Kit:SideTab(tab)
     b:SetAtlas("common-sidetab-hover")
     b:SetAllPoints(st)
     b:SetVertexColor(0, 0, 0)
-    if t.Background then t.Background:SetAlpha(0) end
+    -- The metal background and edge stay: they give the tab its frame. Only the glow and the selection tint change.
     if t.TabGlow then t.TabGlow:SetVertexColor(1, 1, 1, 0) end
     st:SetVertexColor(0.90, 0.90, 0.92)
   end)

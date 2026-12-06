@@ -113,16 +113,38 @@ end
 -- on the row so nothing moves.
 slimButtons = function(k, f)
     local panel = f.Content and f.Content.FilterPanel
+    if not panel then return end
+    local dd = panel.CategoryDropdown or panel.ActivityDropdown
+    local function target()
+        local h = dd and dd:GetHeight() or 0
+        if h < 20 or h > 40 then h = 25 end
+        return h
+    end
+    local report = {}
     for _, name in ipairs({ "SearchButton", "RoleCheckButton" }) do
-        local b = panel and panel[name]
+        local b = panel[name]
         if b then
-            -- Same height as the drop-downs beside them, as in the stock window.
-            local dd = panel.CategoryDropdown or panel.ActivityDropdown
-            local h = (dd and dd:GetHeight() or 0)
-            if h < 20 or h > 40 then h = 25 end
-            b:SetHeight(h)
+            -- Same height as the drop-downs beside them, as in the stock window. The addon sizes these buttons
+            -- again on layout, so the height is re-asserted whenever it changes.
+            k:Once(b, "slimhook", function(btn)
+                local busy = false
+                local function fit()
+                    if busy then return end
+                    busy = true
+                    local h = target()
+                    if math.abs((btn:GetHeight() or 0) - h) > 0.5 then btn:SetHeight(h) end
+                    busy = false
+                end
+                hooksecurefunc(btn, "SetHeight", fit)
+                hooksecurefunc(btn, "SetSize", fit)
+                btn:HookScript("OnSizeChanged", fit)
+            end)
+            local h = target()
+            if math.abs((b:GetHeight() or 0) - h) > 0.5 then b:SetHeight(h) end
+            report[#report + 1] = name .. "=" .. string.format("%.0f", b:GetHeight() or 0)
         end
     end
+    k.log.heights = table.concat(report, ",") .. ",dropdown=" .. string.format("%.0f", target())
 end
 
 local function window(k, f)
