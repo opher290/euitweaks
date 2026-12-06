@@ -162,6 +162,10 @@ local function window(k, f)
         if c.PortraitContainer then pcall(c.PortraitContainer.SetAlpha, c.PortraitContainer, 0) end
     end
     k:Close(f.CloseButton)
+    -- The three Blizzard-style tabs get EUI's own tab look (as the vanilla Group Finder's); this window's own tab
+    -- keeps its background and takes only the same border.
+    for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do k:SideTab(f[key], true) end
+    k:SideTab(f.BetterTab, false)
     k:Scan(f, 0)
     pcall(extras, k, f, 0)
     pcall(watchRows, k, f)
@@ -171,7 +175,7 @@ end
 local ROOTS = {
     { name = "LFGForeverFrame", paint = window },
     -- The launcher tab LFG Forever adds under the vanilla Group Finder's own three.
-    { name = "LFGForeverBlizzardTab", paint = function(k, t) k:SideTab(t, true) end },
+    { name = "LFGForeverBlizzardTab", paint = function(k, t) k:SideTab(t, false) end },
 }
 
 local function ready(k)
