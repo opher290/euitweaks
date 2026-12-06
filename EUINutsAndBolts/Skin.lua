@@ -453,8 +453,12 @@ function Kit:Scan(root, depth, budget)
   for i = 1, math.min(#children, 400) do
     local c = children[i]
     budget.n = budget.n + 1
-    pcall(self.Child, self, c)
-    self:Scan(c, depth + 1, budget)
+    -- Side tabs (LargeSideTabButtonTemplate) keep their own art: nothing in or on them is touched here.
+    local sideTab = rawget(c, "SelectedTexture") and rawget(c, "Icon") and c.SetCustomOnMouseUpHandler
+    if not sideTab then
+      pcall(self.Child, self, c)
+      self:Scan(c, depth + 1, budget)
+    end
   end
 end
 
