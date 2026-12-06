@@ -30,11 +30,6 @@ local function buildQoL(pageName, parent, yOffset)
         function(v) ns.SetEnabled("mountStars", v); EllesmereUI:RefreshPage() end,
         "Adds a star to every mount in the Mounts list. Click it to add or remove the mount from your favourites.")
     y = y - h
-    _, h = W:Toggle(parent, "Match the Looking For Group tabs to the profession window", y,
-        function() return ns.IsEnabled("lfgTabs") end,
-        function(v) ns.SetEnabled("lfgTabs", v); EllesmereUI:RefreshPage() end,
-        "Gives the three side tabs of the regular Looking For Group window the same full frame as the profession window's tabs. Reload the UI after turning it off.")
-    y = y - h
     _, h = W:SectionHeader(parent, "SKINS", y); y = y - h
     _, h = W:Toggle(parent, "Skin LFG Forever with EllesmereUI", y,
         function() return ns.IsEnabled("skinLFG") end,
@@ -50,6 +45,12 @@ local function buildQoL(pageName, parent, yOffset)
         function() return ns.IsEnabled("skinAuctionator") end,
         function(v) ns.SetEnabled("skinAuctionator", v); EllesmereUI:RefreshPage() end,
         "Skins Auctionator's tabs, buttons and lists in the auction house. Needs Auctionator.")
+    y = y - h
+    _, h = W:SectionHeader(parent, "BLIZZARD SKINS+ TWEAKS", y); y = y - h
+    _, h = W:Toggle(parent, "Match the Looking For Group tabs to the profession window", y,
+        function() return ns.IsEnabled("lfgTabs") end,
+        function(v) ns.SetEnabled("lfgTabs", v); EllesmereUI:RefreshPage() end,
+        "Gives the three side tabs of the regular Looking For Group window the same full frame as the profession window's tabs. Reload the UI after turning it off.")
     y = y - h
     return math.abs(y)
 end
