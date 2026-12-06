@@ -1,5 +1,5 @@
 diff --git a/EllesmereUIOptions/EUI_QoL_Options.lua b/EllesmereUIOptions/EUI_QoL_Options.lua
-index b15814b..588230f 100644
+index b15814b..38f62c2 100644
 --- a/EllesmereUIOptions/EUI_QoL_Options.lua
 +++ b/EllesmereUIOptions/EUI_QoL_Options.lua
 @@ -270,6 +270,255 @@ local function ShowTransformsPopup()
@@ -258,7 +258,7 @@ index b15814b..588230f 100644
  -------------------------------------------------------------------------------
  --  SELF COMBAT TEXT section of the QoL page (runtime:
  --  EllesmereUIQoL_SelfCombatText.lua, settings through its SCT_Get/SCT_Set)
-@@ -1946,6 +2195,126 @@ initFrame:SetScript("OnEvent", function(self)
+@@ -1946,6 +2195,145 @@ initFrame:SetScript("OnEvent", function(self)
              local resRow
              resRow, h = W:DualRow(parent, y, resCfg, EllesmereUI.BlankRowCfg());  y = y - h
              BuildResCog(resRow._leftRegion)
@@ -283,12 +283,31 @@ index b15814b..588230f 100644
 +                title = "Keep Tracking",
 +                rows = {
 +                    { type="dropdown", label="Track",
-+                      values={ auto = "Herbs, Else Minerals", herbs = "Find Herbs", minerals = "Find Minerals" },
-+                      order={ "auto", "herbs", "minerals" },
-+                      get=function() return (EllesmereUIDB and EllesmereUIDB.keepTrackingSpell) or "auto" end,
++                      values=(function()
++                          local v = { last = "Last Used" }
++                          if EllesmereUI._KeepTrackingList then
++                              for _, t in ipairs(EllesmereUI._KeepTrackingList()) do v[t.id] = t.name end
++                          end
++                          return v
++                      end)(),
++                      order=(function()
++                          local o = { "last" }
++                          if EllesmereUI._KeepTrackingList then
++                              for _, t in ipairs(EllesmereUI._KeepTrackingList()) do o[#o + 1] = t.id end
++                          end
++                          return o
++                      end)(),
++                      get=function() return (EllesmereUIDB and EllesmereUIDB.keepTrackingSpell) or "last" end,
 +                      set=function(v)
 +                          if not EllesmereUIDB then EllesmereUIDB = {} end
-+                          EllesmereUIDB.keepTrackingSpell = v
++                          EllesmereUIDB.keepTrackingSpell = (v ~= "last") and v or nil
++                      end },
++                    { type="toggle", label="Allow Tracking That Costs Mana",
++                      tooltip="Off: a tracker that costs mana is skipped.",
++                      get=function() return EllesmereUIDB and EllesmereUIDB.keepTrackingMana or false end,
++                      set=function(v)
++                          if not EllesmereUIDB then EllesmereUIDB = {} end
++                          EllesmereUIDB.keepTrackingMana = v
 +                      end },
 +                    { type="toggle", label="Print a Message When Tracking Is Turned On",
 +                      get=function() return not (EllesmereUIDB and EllesmereUIDB.keepTrackingMessage == false) end,
@@ -386,7 +405,7 @@ index b15814b..588230f 100644
  
          _, h = W:Spacer(parent, y, 20);  y = y - h
 diff --git a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
-index ee3946d..3e94761 100644
+index ee3946d..55189a3 100644
 --- a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 +++ b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 @@ -84,6 +84,8 @@ local function ResetAllNow()
@@ -394,7 +413,7 @@ index ee3946d..3e94761 100644
          "instanceResetAnnounce", "instanceResetAnnounceMsg",
          "macroFactory",
 +        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount", "mountFavs", "mountPool",
-+        "keepTracking", "keepTrackingSpell", "keepTrackingMessage",
++        "keepTracking", "keepTrackingSpell", "keepTrackingMessage", "keepTrackingMana",
          -- The backup list and its settings (Global Settings > General): a
          -- backup restore leaves the settings out, so a reset would turn them
          -- off for good.
@@ -413,16 +432,21 @@ index 37dad22..7f73942 100644
  EllesmereUIQoL_RaidBuffCheck.lua
 diff --git a/EllesmereUIQoL/EllesmereUIQoL_KeepTracking.lua b/EllesmereUIQoL/EllesmereUIQoL_KeepTracking.lua
 new file mode 100644
-index 0000000..7d759da
+index 0000000..74ae95a
 --- /dev/null
 +++ b/EllesmereUIQoL/EllesmereUIQoL_KeepTracking.lua
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,145 @@
 +if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_ClientGate.lua)
 +-------------------------------------------------------------------------------
 +--  EllesmereUIQoL_KeepTracking.lua
 +--  WoW Forever only. After you resurrect (corpse run or spirit release), turns
 +--  your gathering tracking back on when no tracking is active. Off by default;
 +--  the event frame is created inert and registers events only while on.
++--
++--  Every tracking spell the character knows is offered, read from the minimap
++--  tracking list, so class trackers (Track Beasts and the like) are covered with
++--  no spell list kept here. "Last used" remembers the tracker that was active and
++--  turns that one back on; a tracker that costs mana needs its own toggle.
 +--
 +--  On Forever the gathering trackers (Find Herbs, Find Minerals) are self-buffs
 +--  that share one slot with class trackers; Find Treasure stacks with any of
@@ -458,13 +482,59 @@ index 0000000..7d759da
 +    return false
 +end
 +
-+-- Which spell to cast: the player's pick, or whichever known (Herbs first).
++-- The spell trackers this character knows, for the options menu: { id, name } pairs.
++-- Find Treasure is left out (it stacks with any other tracking).
++function EllesmereUI._KeepTrackingList()
++    local list = {}
++    for i = 1, C_Minimap.GetNumTrackingTypes() do
++        local info = C_Minimap.GetTrackingInfo(i)
++        if info and info.type == "spell" and not IsSecret(info.spellID)
++           and info.spellID ~= FIND_TREASURE and info.name then
++            list[#list + 1] = { id = info.spellID, name = info.name }
++        end
++    end
++    return list
++end
++
++-- A tracker that costs mana is skipped unless the player allows it.
++local function CostsMana(id)
++    local costs = C_Spell.GetSpellPowerCost(id)
++    if type(costs) ~= "table" then return false end
++    for _, c in ipairs(costs) do
++        if c.type == Enum.PowerType.Mana and (c.cost or 0) > 0 then return true end
++    end
++    return false
++end
++
++-- Which spell to cast: the player's pick (a spell ID), or the last one used,
++-- else Find Herbs, else Find Minerals. nil when nothing fits.
 +local function ChosenSpell()
 +    local pick = EllesmereUIDB and EllesmereUIDB.keepTrackingSpell
-+    if pick == "minerals" then return Known(FIND_MINERALS) and FIND_MINERALS or nil end
-+    if pick == "herbs" then return Known(FIND_HERBS) and FIND_HERBS or nil end
-+    if Known(FIND_HERBS) then return FIND_HERBS end
-+    if Known(FIND_MINERALS) then return FIND_MINERALS end
++    local id
++    if type(pick) == "number" then
++        id = Known(pick) and pick or nil
++    else
++        local d = EllesmereUI.CharData("keepTracking", false)
++        local last = d and d.last
++        if last and Known(last) then id = last
++        elseif Known(FIND_HERBS) then id = FIND_HERBS
++        elseif Known(FIND_MINERALS) then id = FIND_MINERALS end
++    end
++    if id and CostsMana(id) and not EllesmereUIDB.keepTrackingMana then return nil end
++    return id
++end
++
++-- Remember which spell tracker is active (Find Treasure aside) for "Last used".
++local function RememberTracking()
++    for i = 1, C_Minimap.GetNumTrackingTypes() do
++        local info = C_Minimap.GetTrackingInfo(i)
++        if info and info.type == "spell" and not IsSecret(info.active) and not IsSecret(info.spellID)
++           and info.active and info.spellID ~= FIND_TREASURE then
++            local d = EllesmereUI.CharData("keepTracking", true)
++            d.last = info.spellID
++            return
++        end
++    end
 +end
 +
 +local function Attempt()
@@ -484,7 +554,11 @@ index 0000000..7d759da
 +    end
 +end
 +
-+frame:SetScript("OnEvent", function()
++frame:SetScript("OnEvent", function(_, event)
++    if event == "MINIMAP_UPDATE_TRACKING" then
++        if not UnitIsDeadOrGhost("player") then RememberTracking() end
++        return
++    end
 +    -- One try shortly after the resurrection, one more in case the first landed too early.
 +    C_Timer.After(1, Attempt)
 +    C_Timer.After(4, Attempt)
@@ -494,6 +568,8 @@ index 0000000..7d759da
 +    if EllesmereUIDB and EllesmereUIDB.keepTracking then
 +        frame:RegisterEvent("PLAYER_UNGHOST")
 +        frame:RegisterEvent("PLAYER_ALIVE")
++        frame:RegisterEvent("MINIMAP_UPDATE_TRACKING")
++        RememberTracking()
 +    else
 +        frame:UnregisterAllEvents()
 +    end
