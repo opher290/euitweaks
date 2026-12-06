@@ -9,22 +9,7 @@ local function buildQoL(pageName, parent, yOffset)
     local W = EllesmereUI.Widgets
     local y = yOffset
     local _, h
-    _, h = W:SectionHeader(parent, "CARROT ON A STICK", y); y = y - h
-    _, h = W:Toggle(parent, "Equip Carrot on a Stick when mounting", y,
-        function() return ns.IsEnabled("carrot") end,
-        function(v) ns.SetEnabled("carrot", v); EllesmereUI:RefreshPage() end,
-        "Equips the carrot from your bags while mounted and puts your gear back when you dismount. Never in combat.")
-    y = y - h
-    _, h = W:Dropdown(parent, "When both trinket slots are full, replace the", y,
-        { [13] = "Top trinket", [14] = "Bottom trinket" },
-        function() return ns.Config("carrot").trinket end,
-        function(v) ns.Config("carrot").trinket = v end,
-        { 13, 14 })
-    y = y - h
-    _, h = W:Toggle(parent, "Print a message when gear is swapped", y,
-        function() return ns.Config("carrot").announce end,
-        function(v) ns.Config("carrot").announce = v end)
-    y = y - h
+    _, h = W:SectionHeader(parent, "MOUNTS", y); y = y - h
     _, h = W:Toggle(parent, "Show favourite stars in the Mounts tab", y,
         function() return ns.IsEnabled("mountStars") end,
         function(v) ns.SetEnabled("mountStars", v); EllesmereUI:RefreshPage() end,
