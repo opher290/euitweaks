@@ -39,13 +39,23 @@ local function findScrollBoxes(f, depth, out)
 end
 
 local rowTicker
+local extras, slimButtons
 local function watchRows(k, f)
     if rowTicker then return end
     local boxes = {}
     findScrollBoxes(f, 0, boxes)
     if #boxes == 0 then return end
+    local beat = 0
     rowTicker = C_Timer.NewTicker(0.5, function()
         if not (k:CanRun() and f:IsVisible()) then return end
+        -- The filter column and its drop-downs are built after the window first shows (and rebuilt on tab or
+        -- language changes), so walk the window again every couple of seconds; painted frames cost a lookup.
+        beat = beat + 1
+        if beat % 4 == 1 then
+            pcall(k.Scan, k, f, 0)
+            pcall(extras, k, f, 0)
+            pcall(slimButtons, k, f)
+        end
         for _, box in ipairs(boxes) do
             pcall(box.ForEachFrame, box, function(row) paintRow(k, row) end)
         end
@@ -63,7 +73,7 @@ local function syncTabs(S, ts)
     end
 end
 
-local function extras(k, f, depth)
+extras = function(k, f, depth)
     local S = k.S
     if depth > 7 then return end
     for _, c in ipairs({ f:GetChildren() }) do
@@ -86,7 +96,7 @@ end
 
 -- Vanilla buttons are slim; LFG Forever's Search and Role Check are about a third taller. Trimmed once, centred
 -- on the row so nothing moves.
-local function slimButtons(k, f)
+slimButtons = function(k, f)
     local panel = f.Content and f.Content.FilterPanel
     for _, name in ipairs({ "SearchButton", "RoleCheckButton" }) do
         local b = panel and panel[name]
