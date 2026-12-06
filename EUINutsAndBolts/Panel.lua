@@ -30,6 +30,11 @@ local function buildQoL(pageName, parent, yOffset)
         function(v) ns.SetEnabled("mountStars", v); EllesmereUI:RefreshPage() end,
         "Adds a star to every mount in the Mounts list. Click it to add or remove the mount from your favourites.")
     y = y - h
+    _, h = W:Toggle(parent, "Match the Looking For Group tabs to the profession window", y,
+        function() return ns.IsEnabled("lfgTabs") end,
+        function(v) ns.SetEnabled("lfgTabs", v); EllesmereUI:RefreshPage() end,
+        "Gives the three side tabs of the regular Looking For Group window the same full frame as the profession window's tabs. Reload the UI after turning it off.")
+    y = y - h
     _, h = W:SectionHeader(parent, "SKINS", y); y = y - h
     _, h = W:Toggle(parent, "Skin LFG Forever with EllesmereUI", y,
         function() return ns.IsEnabled("skinLFG") end,
@@ -70,7 +75,7 @@ register()
 SLASH_EUINUTSANDBOLTS1 = "/nuts"
 SlashCmdList.EUINUTSANDBOLTS = function(msg)
     if msg and msg:lower():match("^%s*status") then
-        local keys = { "mountStars", "skinLFG", "skinCJ", "skinAuctionator" }
+        local keys = { "mountStars", "lfgTabs", "skinLFG", "skinCJ", "skinAuctionator" }
         for _, key in ipairs(keys) do
             ns.Print(key .. ": " .. (ns.IsEnabled(key) and "on" or "off"))
         end

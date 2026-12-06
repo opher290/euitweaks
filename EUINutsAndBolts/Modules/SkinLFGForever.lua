@@ -168,34 +168,8 @@ local function window(k, f)
     pcall(slimButtons, k, f)
 end
 
--- The vanilla Group Finder's three side tabs: EUI fades their metal background and draws a dark rim, which leaves
--- them looking hollow. They are put back to the stock look LFG Forever's own tabs and the profession window's tabs
--- have: the background and glow restored, and EUI's rim hidden.
-local function restoreTab(tab)
-    if not tab then return end
-    if tab.Background then tab.Background:SetAlpha(1) end
-    if tab.TabGlow then tab.TabGlow:SetVertexColor(1, 1, 1, 1) end
-    if tab.SelectedTexture then tab.SelectedTexture:SetVertexColor(1, 1, 1) end
-    for _, r in ipairs({ tab:GetRegions() }) do
-        if r ~= tab.SelectedTexture and r.GetAtlas and r:GetAtlas() == "common-sidetab-hover" then
-            local cr, cg, cb = r:GetVertexColor()
-            if cr == 0 and cg == 0 and cb == 0 then r:Hide() end
-        end
-    end
-end
-
-local function restoreVanillaTabs(k, f)
-    for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do
-        pcall(restoreTab, f[key])
-    end
-    C_Timer.After(1.5, function()
-        for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do pcall(restoreTab, f[key]) end
-    end)
-end
-
 local ROOTS = {
     { name = "LFGForeverFrame", paint = window },
-    { name = "LFGParentFrame", paint = restoreVanillaTabs },
 }
 
 local function ready(k)
