@@ -1,8 +1,264 @@
 diff --git a/EllesmereUIOptions/EUI_QoL_Options.lua b/EllesmereUIOptions/EUI_QoL_Options.lua
-index b15814b..3d2294c 100644
+index b15814b..588230f 100644
 --- a/EllesmereUIOptions/EUI_QoL_Options.lua
 +++ b/EllesmereUIOptions/EUI_QoL_Options.lua
-@@ -1946,6 +1946,115 @@ initFrame:SetScript("OnEvent", function(self)
+@@ -270,6 +270,255 @@ local function ShowTransformsPopup()
+     transformsPopup._dimmer:Show()
+ end
+ 
++-------------------------------------------------------------------------------
++--  FAVORITE MOUNTS popup (WoW Forever). Opened from the Mount Key cog. A
++--  searchable checklist of the collected mounts; changes apply as you click and
++--  are stored account-wide in EllesmereUIDB.mountFavs. The icon at the bottom
++--  can be dragged onto an action bar (a macro that clicks the Mount Key button).
++-------------------------------------------------------------------------------
++local mountFavPopup
++
++local function MountFavCount()
++    local n = 0
++    for _ in pairs((EllesmereUIDB and EllesmereUIDB.mountFavs) or {}) do n = n + 1 end
++    return n
++end
++
++local function ShowMountFavoritesPopup()
++    if not mountFavPopup then
++        local FONT = EllesmereUI._font or "Interface\\AddOns\\EllesmereUI\\media\\fonts\\EUI Highway.ttf"
++        local EG = EllesmereUI.ELLESMERE_GREEN or { r = 0.05, g = 0.82, b = 0.62 }
++        local POPUP_W, POPUP_H, ROW_H = 420, 560, 28
++        local ppScale = EllesmereUI.GetPopupScale() or 1
++
++        local dimmer = CreateFrame("Frame", nil, UIParent)
++        dimmer:SetFrameStrata("FULLSCREEN_DIALOG")
++        dimmer:SetAllPoints(UIParent)
++        dimmer:EnableMouse(true)
++        dimmer:EnableMouseWheel(true)
++        dimmer:SetScript("OnMouseWheel", function() end)
++        dimmer:Hide()
++        dimmer:SetScale(ppScale)
++        local dimTex = dimmer:CreateTexture(nil, "BACKGROUND")
++        dimTex:SetAllPoints()
++        dimTex:SetColorTexture(0, 0, 0, 0.25)
++
++        local popup = CreateFrame("Frame", nil, dimmer)
++        popup:SetScale(EllesmereUI.PopupBump(1))
++        popup:SetFrameStrata("FULLSCREEN_DIALOG")
++        popup:SetFrameLevel(dimmer:GetFrameLevel() + 10)
++        popup:SetSize(POPUP_W, POPUP_H)
++        popup:SetPoint("CENTER", EllesmereUI._mainFrame or UIParent, "CENTER", 0, 0)
++        popup:EnableMouse(true)
++        local pf = EllesmereUI._popupFrames
++        if pf then pf[#pf + 1] = { popup = popup, dimmer = dimmer } end
++
++        local bg = popup:CreateTexture(nil, "BACKGROUND")
++        bg:SetAllPoints()
++        bg:SetColorTexture(0.077, 0.068, 0.058, 1)
++        EllesmereUI.MakeRoundedBorder(popup, 1, 1, 1, 0.15, bg)
++
++        local title = popup:CreateFontString(nil, "OVERLAY")
++        title:SetFont(FONT, 22, "")
++        title:SetTextColor(1, 1, 1, 1)
++        title:SetPoint("TOP", popup, "TOP", 0, -24)
++        title:SetText(EllesmereUI.L("Favorite Mounts"))
++
++        local count = popup:CreateFontString(nil, "OVERLAY")
++        count:SetFont(FONT, 14, "")
++        count:SetTextColor(1, 1, 1, 0.45)
++        count:SetPoint("TOP", title, "BOTTOM", 0, -6)
++
++        -- Search box
++        local search = CreateFrame("EditBox", nil, popup)
++        search:SetSize(POPUP_W - 60, 26)
++        search:SetPoint("TOP", popup, "TOP", 0, -84)
++        search:SetAutoFocus(false)
++        search:SetFont(FONT, 14, "")
++        search:SetTextInsets(8, 8, 0, 0)
++        local sbg = search:CreateTexture(nil, "BACKGROUND")
++        sbg:SetAllPoints()
++        sbg:SetColorTexture(0.114, 0.106, 0.099, 1)
++        EllesmereUI.MakeRoundedBorder(search, 1, 1, 1, 0.15, sbg)
++        search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
++
++        -- Scrolling list
++        local scroll = CreateFrame("ScrollFrame", nil, popup)
++        scroll:SetPoint("TOPLEFT", popup, "TOPLEFT", 30, -120)
++        scroll:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -30, 96)
++        local content = CreateFrame("Frame", nil, scroll)
++        content:SetSize(POPUP_W - 60, 10)
++        scroll:SetScrollChild(content)
++        scroll:EnableMouseWheel(true)
++        scroll:SetScript("OnMouseWheel", function(self, delta)
++            local max = math.max(0, content:GetHeight() - self:GetHeight())
++            self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - delta * ROW_H * 3)))
++        end)
++
++        local rows = {}
++        local function Refresh()
++            local filter = (search:GetText() or ""):lower()
++            local favs = EllesmereUIDB and EllesmereUIDB.mountFavs or {}
++            local y = 0
++            for _, row in ipairs(rows) do
++                if filter == "" or row._name:lower():find(filter, 1, true) then
++                    row:ClearAllPoints()
++                    row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
++                    row:Show()
++                    y = y + ROW_H
++                    if favs[row._id] then
++                        row._check:Show(); row._boxBorder:SetColor(EG.r, EG.g, EG.b, 0.8)
++                    else
++                        row._check:Hide(); row._boxBorder:SetColor(0.4, 0.4, 0.4, 0.6)
++                    end
++                else
++                    row:Hide()
++                end
++            end
++            content:SetHeight(math.max(10, y))
++            count:SetText(MountFavCount() .. " " .. EllesmereUI.L("chosen"))
++        end
++        popup._refresh = Refresh
++        search:SetScript("OnTextChanged", Refresh)
++
++        -- One row per collected mount, built once when the popup first opens.
++        local function BuildRows()
++            local list = {}
++            for _, id in ipairs(C_MountJournal.GetMountIDs()) do
++                local name, _, icon, _, _, _, _, _, _, hidden, collected = C_MountJournal.GetMountInfoByID(id)
++                if collected and not hidden and name then list[#list + 1] = { id = id, name = name, icon = icon } end
++            end
++            table.sort(list, function(a, b) return a.name < b.name end)
++            for _, m in ipairs(list) do
++                local row = CreateFrame("Button", nil, content)
++                row:SetSize(POPUP_W - 60, ROW_H)
++                row._id, row._name = m.id, m.name
++                local box = CreateFrame("Frame", nil, row)
++                box:SetSize(18, 18)
++                box:SetPoint("LEFT", row, "LEFT", 4, 0)
++                local boxBg = box:CreateTexture(nil, "BACKGROUND")
++                boxBg:SetAllPoints()
++                boxBg:SetColorTexture(0.114, 0.106, 0.099, 1)
++                row._boxBorder = EllesmereUI.MakeRoundedBorder(box, 0.4, 0.4, 0.4, 0.6, boxBg)
++                local check = box:CreateTexture(nil, "ARTWORK")
++                check:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3)
++                check:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
++                check:SetColorTexture(EG.r, EG.g, EG.b, 1)
++                EllesmereUI.RoundBody(box, check, 1)
++                row._check = check
++                local ic = row:CreateTexture(nil, "ARTWORK")
++                ic:SetSize(22, 22)
++                ic:SetPoint("LEFT", box, "RIGHT", 8, 0)
++                ic:SetTexture(m.icon)
++                local lbl = row:CreateFontString(nil, "OVERLAY")
++                lbl:SetFont(FONT, 13, "")
++                lbl:SetPoint("LEFT", ic, "RIGHT", 8, 0)
++                lbl:SetPoint("RIGHT", row, "RIGHT", -2, 0)
++                lbl:SetJustifyH("LEFT")
++                lbl:SetWordWrap(false)
++                lbl:SetTextColor(1, 1, 1, 0.75)
++                lbl:SetText(m.name)
++                row:SetScript("OnEnter", function() lbl:SetTextColor(1, 1, 1, 1) end)
++                row:SetScript("OnLeave", function() lbl:SetTextColor(1, 1, 1, 0.75) end)
++                row:SetScript("OnClick", function()
++                    if not EllesmereUIDB then EllesmereUIDB = {} end
++                    EllesmereUIDB.mountFavs = EllesmereUIDB.mountFavs or {}
++                    local t = EllesmereUIDB.mountFavs
++                    if t[m.id] then t[m.id] = nil else t[m.id] = true end
++                    if next(t) == nil then EllesmereUIDB.mountFavs = nil end
++                    Refresh()
++                    if EllesmereUI._mountFavChanged then EllesmereUI._mountFavChanged() end
++                end)
++                rows[#rows + 1] = row
++            end
++        end
++        popup._build = BuildRows
++
++        -- Clear link
++        local clearBtn = CreateFrame("Button", nil, popup)
++        local clearLbl = clearBtn:CreateFontString(nil, "OVERLAY")
++        clearLbl:SetFont(FONT, 14, "")
++        clearLbl:SetText(EllesmereUI.L("Clear All"))
++        clearLbl:SetTextColor(1, 1, 1, 0.45)
++        clearLbl:SetPoint("CENTER")
++        clearBtn:SetSize(clearLbl:GetStringWidth() + 4, 20)
++        clearBtn:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 30, 66)
++        clearBtn:SetScript("OnEnter", function() clearLbl:SetTextColor(1, 1, 1, 0.8) end)
++        clearBtn:SetScript("OnLeave", function() clearLbl:SetTextColor(1, 1, 1, 0.45) end)
++        clearBtn:SetScript("OnClick", function()
++            if EllesmereUIDB then EllesmereUIDB.mountFavs = nil end
++            Refresh()
++            if EllesmereUI._mountFavChanged then EllesmereUI._mountFavChanged() end
++        end)
++
++        -- Action bar button: drag it onto a bar (or click to pick it up).
++        local drag = CreateFrame("Button", nil, popup)
++        drag:SetSize(32, 32)
++        drag:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 30, 24)
++        local dIcon = drag:CreateTexture(nil, "ARTWORK")
++        dIcon:SetAllPoints()
++        dIcon:SetTexture(134400)
++        drag:RegisterForDrag("LeftButton")
++        local function Pickup()
++            if InCombatLockdown() then return end
++            if EllesmereUI.MountPickupMacro then EllesmereUI.MountPickupMacro() end
++        end
++        drag:SetScript("OnDragStart", Pickup)
++        drag:SetScript("OnClick", Pickup)
++        drag:SetScript("OnEnter", function(self)
++            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
++            GameTooltip:SetText(EllesmereUI.L("Mount Button"))
++            GameTooltip:AddLine(EllesmereUI.L("Drag onto an action bar to summon or dismount a mount from the bar."), 1, 1, 1, true)
++            GameTooltip:Show()
++        end)
++        drag:SetScript("OnLeave", function() GameTooltip:Hide() end)
++        local dLbl = popup:CreateFontString(nil, "OVERLAY")
++        dLbl:SetFont(FONT, 13, "")
++        dLbl:SetTextColor(1, 1, 1, 0.55)
++        dLbl:SetPoint("LEFT", drag, "RIGHT", 10, 0)
++        dLbl:SetText(EllesmereUI.L("Drag to an action bar"))
++
++        -- Done button
++        local doneBtn = CreateFrame("Button", nil, popup)
++        doneBtn:SetSize(110, 32)
++        doneBtn:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -30, 24)
++        local doneBg = doneBtn:CreateTexture(nil, "BACKGROUND")
++        doneBg:SetAllPoints()
++        doneBg:SetColorTexture(0.077, 0.068, 0.058, 0.92)
++        EllesmereUI.MakeRoundedBorder(doneBtn, EG.r, EG.g, EG.b, 0.9, doneBg)
++        local doneLbl = doneBtn:CreateFontString(nil, "OVERLAY")
++        doneLbl:SetFont(FONT, 15, "")
++        doneLbl:SetPoint("CENTER")
++        doneLbl:SetText(EllesmereUI.L("Done"))
++        doneLbl:SetTextColor(EG.r, EG.g, EG.b, 0.9)
++        doneBtn:SetScript("OnClick", function() dimmer:Hide() end)
++
++        dimmer:SetScript("OnMouseDown", function(self)
++            if not popup:IsMouseOver() then self:Hide() end
++        end)
++        EllesmereUI.PopupTakeKeys(popup, dimmer)
++        popup:SetScript("OnKeyDown", function(self, key)
++            if InCombatLockdown() then return end
++            if key == "ESCAPE" then
++                self:SetPropagateKeyboardInput(false)
++                dimmer:Hide()
++            else
++                self:SetPropagateKeyboardInput(true)
++            end
++        end)
++
++        popup._dimmer = dimmer
++        mountFavPopup = popup
++    end
++
++    if not mountFavPopup._built then
++        mountFavPopup._built = true
++        mountFavPopup._build()
++    end
++    mountFavPopup._refresh()
++    mountFavPopup._dimmer:Show()
++end
++
+ -------------------------------------------------------------------------------
+ --  SELF COMBAT TEXT section of the QoL page (runtime:
+ --  EllesmereUIQoL_SelfCombatText.lua, settings through its SCT_Get/SCT_Set)
+@@ -1946,6 +2195,126 @@ initFrame:SetScript("OnEvent", function(self)
              local resRow
              resRow, h = W:DualRow(parent, y, resCfg, EllesmereUI.BlankRowCfg());  y = y - h
              BuildResCog(resRow._leftRegion)
@@ -93,6 +349,17 @@ index b15814b..3d2294c 100644
 +                          end,
 +                          disabled=function() return not (EllesmereUIDB and EllesmereUIDB.mountCarrot) end,
 +                          disabledTooltip="Equip Carrot on a Stick When Mounting" },
++                        { type="dropdown", label="Mount Pool",
++                          values={ auto = "Favorites, Else Any", favsOnly = "Favorites Only", any = "Any Usable (Ignore Favorites)" },
++                          order={ "auto", "favsOnly", "any" },
++                          get=function() return (EllesmereUIDB and EllesmereUIDB.mountPool) or "auto" end,
++                          set=function(v)
++                              if not EllesmereUIDB then EllesmereUIDB = {} end
++                              EllesmereUIDB.mountPool = (v ~= "auto") and v or nil
++                          end },
++                        { type="button", label="Choose Favorite Mounts...",
++                          tooltip="Choose favorites, and drag a Mount Button onto your action bars.",
++                          action=function() ShowMountFavoritesPopup() end },
 +                        { type="toggle", label="Dismount When You Sit",
 +                          tooltip="Sitting (/sit) while mounted dismounts you first, so you can sit at a campfire. Not in combat.",
 +                          get=function() return EllesmereUIDB and EllesmereUIDB.mountSitDismount or false end,
@@ -119,14 +386,14 @@ index b15814b..3d2294c 100644
  
          _, h = W:Spacer(parent, y, 20);  y = y - h
 diff --git a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
-index ee3946d..7d13f55 100644
+index ee3946d..3e94761 100644
 --- a/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 +++ b/EllesmereUIOptions/EUI_ResetUninstall_Options.lua
 @@ -84,6 +84,8 @@ local function ResetAllNow()
          "persistSignupNote", "signupNote", "hideBlizzardPartyFrame",
          "instanceResetAnnounce", "instanceResetAnnounceMsg",
          "macroFactory",
-+        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount",
++        "mountKey", "mountCarrot", "mountCarrotSlot", "mountMessages", "mountSitDismount", "mountFavs", "mountPool",
 +        "keepTracking", "keepTrackingSpell", "keepTrackingMessage",
          -- The backup list and its settings (Global Settings > General): a
          -- backup restore leaves the settings out, so a reset would turn them
@@ -240,10 +507,10 @@ index 0000000..7d759da
 +end)
 diff --git a/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua b/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua
 new file mode 100644
-index 0000000..fd634bb
+index 0000000..81479a0
 --- /dev/null
 +++ b/EllesmereUIQoL/EllesmereUIQoL_MountLogic.lua
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,265 @@
 +if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_ClientGate.lua)
 +-------------------------------------------------------------------------------
 +--  EllesmereUIQoL_MountLogic.lua
@@ -277,10 +544,13 @@ index 0000000..fd634bb
 +-------------------------------------------------------------------------------
 +--  Picking a mount
 +-------------------------------------------------------------------------------
-+-- Returns a random usable collected mount ID, from the favorites when the
-+-- character has any usable ones, else from every usable mount; nil if none.
++-- Favorites are account-wide: EllesmereUIDB.mountFavs[mountID] = true.
++-- Pool (EllesmereUIDB.mountPool): nil = favorites when any are usable, else any
++-- usable mount; "favsOnly" = favorites only; "any" = every usable mount.
++-- Returns a random usable collected mount ID, or nil when the pool is empty.
 +local function PickMount()
-+    local favs = EllesmereUI.CharData("mountFavs", false)
++    local favs = EllesmereUIDB and EllesmereUIDB.mountFavs
++    local pool = EllesmereUIDB and EllesmereUIDB.mountPool
 +    local all, fav = {}, {}
 +    for _, id in ipairs(C_MountJournal.GetMountIDs()) do
 +        local _, _, _, _, isUsable, _, _, _, _, hidden, collected = C_MountJournal.GetMountInfoByID(id)
@@ -289,9 +559,12 @@ index 0000000..fd634bb
 +            if favs and favs[id] then fav[#fav + 1] = id end
 +        end
 +    end
-+    local pool = (#fav > 0) and fav or all
-+    if #pool == 0 then return nil end
-+    return pool[math.random(#pool)]
++    local list
++    if pool == "any" then list = all
++    elseif pool == "favsOnly" then list = fav
++    else list = (#fav > 0) and fav or all end
++    if #list == 0 then return nil end
++    return list[math.random(#list)]
 +end
 +
 +-------------------------------------------------------------------------------
@@ -422,6 +695,8 @@ index 0000000..fd634bb
 +        local id = PickMount()
 +        if id then
 +            C_MountJournal.SummonByID(id)
++        elseif EllesmereUIDB and EllesmereUIDB.mountPool == "favsOnly" then
++            Say("No usable favorite mount. Choose favorites in the Mount Key menu.")
 +        else
 +            Say("No usable mount to summon.")
 +        end
@@ -441,6 +716,24 @@ index 0000000..fd634bb
 +        button:SetAttribute("useOnKeyDown", key:find("MOUSEWHEEL") and true or false)
 +        SetOverrideBindingClick(button, true, key, BUTTON_NAME)
 +    end
++end
++
++-- A macro for the action bars: the player drags it from the favorites popup. It clicks
++-- the same button as the key, so the bar button summons or dismounts the same way.
++function EllesmereUI.MountPickupMacro()
++    if InCombatLockdown() then return end
++    BuildButton()
++    local name = "EUI Mount"
++    local index = GetMacroIndexByName(name)
++    if index == 0 then
++        local ok, made = pcall(CreateMacro, name, 134400, "/click " .. BUTTON_NAME)
++        if not ok or not made then
++            Say("Could not create the macro (the macro list may be full).")
++            return
++        end
++        index = made
++    end
++    PickupMacro(index)
 +end
 +
 +-- Sitting while mounted dismounts (campfire sitting). The hook is installed the
