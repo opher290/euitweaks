@@ -31,6 +31,11 @@ local function buildQoL(pageName, parent, yOffset)
         function(v) ns.SetEnabled("patternsTab", v); EllesmereUI:RefreshPage() end,
         "Adds a tab above What's Training? that opens the Patterns page of Crafter's Journal. Needs Crafter's Journal.")
     y = y - h
+    _, h = W:Toggle(parent, "Show favourite stars in the Mounts tab", y,
+        function() return ns.IsEnabled("mountStars") end,
+        function(v) ns.SetEnabled("mountStars", v); EllesmereUI:RefreshPage() end,
+        "Adds a star to every mount in the Mounts list. Click it to add or remove the mount from your favourites.")
+    y = y - h
     _, h = W:SectionHeader(parent, "SKINS", y); y = y - h
     _, h = W:Toggle(parent, "Skin LFG Forever with EllesmereUI", y,
         function() return ns.IsEnabled("skinLFG") end,
@@ -71,7 +76,7 @@ register()
 SLASH_EUINUTSANDBOLTS1 = "/nuts"
 SlashCmdList.EUINUTSANDBOLTS = function(msg)
     if msg and msg:lower():match("^%s*status") then
-        local keys = { "patternsTab", "skinLFG", "skinCJ", "skinAuctionator" }
+        local keys = { "patternsTab", "mountStars", "skinLFG", "skinCJ", "skinAuctionator" }
         for _, key in ipairs(keys) do
             ns.Print(key .. ": " .. (ns.IsEnabled(key) and "on" or "off"))
         end
