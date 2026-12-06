@@ -162,7 +162,6 @@ local function window(k, f)
         if c.PortraitContainer then pcall(c.PortraitContainer.SetAlpha, c.PortraitContainer, 0) end
     end
     k:Close(f.CloseButton)
-    for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab", "BetterTab" }) do k:SideTab(f[key]) end
     k:Scan(f, 0)
     pcall(extras, k, f, 0)
     pcall(watchRows, k, f)
@@ -172,7 +171,7 @@ end
 local ROOTS = {
     { name = "LFGForeverFrame", paint = window },
     -- The launcher tab LFG Forever adds under the vanilla Group Finder's own three.
-    { name = "LFGForeverBlizzardTab", paint = function(k, t) k:SideTab(t) end },
+    { name = "LFGForeverBlizzardTab", paint = function(k, t) k:SideTab(t, true) end },
 }
 
 local function ready(k)

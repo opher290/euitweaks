@@ -214,7 +214,7 @@ end
 
 -- Side tab (LargeSideTabButtonTemplate), the way EUI dresses the vanilla Group Finder's three: the metal
 -- background and glow faded, the selected art a light grey, and a dark rim over the selection.
-function Kit:SideTab(tab)
+function Kit:SideTab(tab, fadeBackground)
   if not tab then return end
   self:Once(tab, "sidetab", function(t)
     local st = t.SelectedTexture
@@ -224,6 +224,7 @@ function Kit:SideTab(tab)
     b:SetAllPoints(st)
     b:SetVertexColor(0, 0, 0)
     -- The metal background and edge stay: they give the tab its frame. Only the glow and the selection tint change.
+    if fadeBackground and t.Background then t.Background:SetAlpha(0) end
     if t.TabGlow then t.TabGlow:SetVertexColor(1, 1, 1, 0) end
     st:SetVertexColor(0.90, 0.90, 0.92)
   end)
