@@ -9,6 +9,7 @@ local journal, ticker, watcher
 local STAR_ATLAS = "auctionhouse-icon-favorite"
 
 local function favs(create)
+    if ns.MountFavs then return ns.MountFavs(create) end
     local db = _G.EllesmereUIDB
     if not db then return nil end
     if not db.mountFavs and create then db.mountFavs = {} end
@@ -60,9 +61,6 @@ local function toggle(star)
     local t = favs(true)
     if not t then return end
     if t[id] then t[id] = nil else t[id] = true end
-    if next(t) == nil then _G.EllesmereUIDB.mountFavs = nil end
-    local E = _G.EllesmereUI
-    if E and E._mountFavChanged then E._mountFavChanged() end
     mod.Refresh()
 end
 
