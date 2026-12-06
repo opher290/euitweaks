@@ -4,9 +4,21 @@ if EUI_CLIENT_BLOCKED then return end
 -- (full ornate frame). This puts the stock frame back on those three tabs. Independent of LFG Forever.
 local ADDON, ns = ...
 
-local mod = ns.RegisterModule("lfgTabs", { name = "Looking For Group tabs" })
-local KEYS = { "ListingTab", "BrowsingTab", "WhoListingTab" }
-local frame
+local mod = ns.RegisterModule("lfgTabs", { name = "Side tab frames" })
+
+-- Windows whose three side tabs EUI dresses in its house style: the addon that loads them, the frame, and the tab
+-- keys in view order. selected(frame, i, tab) says which tab is the current view (nil when unknown).
+local WINDOWS = {
+    { addon = "Blizzard_GroupFinder_VanillaStyle", frame = "LFGParentFrame",
+      keys = { "ListingTab", "BrowsingTab", "WhoListingTab" },
+      selected = function(f, i) return f.selectedTab == i end },
+    { addon = "Blizzard_LegacySystem", frame = "LegacySystemFrame",
+      keys = { "LegacyRewardTrackTab", "LegacyChallengeTab", "LegacyTreeTab" },
+      selected = function(_, _, tab)
+          if tab.GetChecked then local ok, v = pcall(tab.GetChecked, tab); if ok then return v and true or false end end
+          if tab.isChecked ~= nil then return tab.isChecked and true or false end
+      end },
+}
 
 local function restoreTab(tab, selected)
     if not tab then return end
@@ -15,7 +27,7 @@ local function restoreTab(tab, selected)
     -- tab that is the current view may show it.
     if tab.SelectedTexture then
         tab.SelectedTexture:SetVertexColor(1, 1, 1)
-        tab.SelectedTexture:SetShown(selected)
+        if selected ~= nil then tab.SelectedTexture:SetShown(selected) end
     end
     for _, r in ipairs({ tab:GetRegions() }) do
         if r ~= tab.SelectedTexture and r.GetAtlas and r:GetAtlas() == "common-sidetab-hover" then
@@ -25,27 +37,35 @@ local function restoreTab(tab, selected)
     end
 end
 
-local function restoreAll()
-    if not (frame and ns.IsEnabled("lfgTabs")) then return end
-    for i, key in ipairs(KEYS) do pcall(restoreTab, frame[key], frame.selectedTab == i) end
+local function restore(w)
+    local f = _G[w.frame]
+    if not (f and ns.IsEnabled("lfgTabs")) then return end
+    for i, key in ipairs(w.keys) do
+        local tab = f[key]
+        if tab then pcall(restoreTab, tab, w.selected(f, i, tab)) end
+    end
 end
 
-local function build()
-    frame = _G.LFGParentFrame
-    if not frame then return end
-    frame:HookScript("OnShow", function()
-        restoreAll()
+local function build(w)
+    local f = _G[w.frame]
+    if not f then return end
+    f:HookScript("OnShow", function()
+        restore(w)
         -- EUI paints its own tab look as the window opens and again a moment later.
-        C_Timer.After(0.4, restoreAll)
-        C_Timer.After(1.5, restoreAll)
+        C_Timer.After(0.4, function() restore(w) end)
+        C_Timer.After(1.5, function() restore(w) end)
     end)
-    if frame:IsShown() then restoreAll() end
+    if f:IsShown() then restore(w) end
 end
 
 function mod:Install()
-    EventUtil.ContinueOnAddOnLoaded("Blizzard_GroupFinder_VanillaStyle", build)
+    for _, w in ipairs(WINDOWS) do
+        EventUtil.ContinueOnAddOnLoaded(w.addon, function() build(w) end)
+    end
 end
 
-function mod:OnEnable() restoreAll() end
+function mod:OnEnable()
+    for _, w in ipairs(WINDOWS) do restore(w) end
+end
 -- The faded look returns with the next reload; nothing to undo live.
 function mod:OnDisable() end

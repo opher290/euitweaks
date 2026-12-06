@@ -490,14 +490,27 @@ function Kit:Track(roots)
       if f and not hookedFrames[f] then
         hookedFrames[f] = true
         f:HookScript("OnShow", function()
-          if self:CanRun() then self:Later(r.paint, self, f); C_Timer.After(0.4, function() if self:CanRun() then paintLogged(r, f) end end) end
+          -- Painted before the window first draws (no visible switch-over), and again once it has settled.
+          if self:CanRun() then paintLogged(r, f); C_Timer.After(0.4, function() if self:CanRun() then paintLogged(r, f) end end) end
         end)
         paintLogged(r, f)
       end
     end
   end
+  -- Looks for each window a tenth of a second apart until all are found (so a window an addon builds on first
+  -- open is painted at once), then once a second for rebuilds.
+  local found = 0
+  local function checkFast(t)
+    check()
+    found = 0
+    for _, r in ipairs(roots) do if _G[r.name] then found = found + 1 end end
+    if found >= #roots and self.ticker == t then
+      t:Cancel()
+      self.ticker = C_Timer.NewTicker(1, check)
+    end
+  end
   check()
-  self.ticker = C_Timer.NewTicker(1, check)
+  self.ticker = C_Timer.NewTicker(0.1, checkFast)
 end
 
 function Kit:Untrack()
