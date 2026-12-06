@@ -162,20 +162,40 @@ local function window(k, f)
         if c.PortraitContainer then pcall(c.PortraitContainer.SetAlpha, c.PortraitContainer, 0) end
     end
     k:Close(f.CloseButton)
-    -- The three Blizzard-style tabs get EUI's own tab look (as the vanilla Group Finder's); this window's own tab
-    -- keeps its background and takes only the same border.
-    for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do k:SideTab(f[key], true) end
-    k:SideTab(f.BetterTab, false)
     k:Scan(f, 0)
     pcall(extras, k, f, 0)
     pcall(watchRows, k, f)
     pcall(slimButtons, k, f)
 end
 
+-- The vanilla Group Finder's three side tabs: EUI fades their metal background and draws a dark rim, which leaves
+-- them looking hollow. They are put back to the stock look LFG Forever's own tabs and the profession window's tabs
+-- have: the background and glow restored, and EUI's rim hidden.
+local function restoreTab(tab)
+    if not tab then return end
+    if tab.Background then tab.Background:SetAlpha(1) end
+    if tab.TabGlow then tab.TabGlow:SetVertexColor(1, 1, 1, 1) end
+    if tab.SelectedTexture then tab.SelectedTexture:SetVertexColor(1, 1, 1) end
+    for _, r in ipairs({ tab:GetRegions() }) do
+        if r ~= tab.SelectedTexture and r.GetAtlas and r:GetAtlas() == "common-sidetab-hover" then
+            local cr, cg, cb = r:GetVertexColor()
+            if cr == 0 and cg == 0 and cb == 0 then r:Hide() end
+        end
+    end
+end
+
+local function restoreVanillaTabs(k, f)
+    for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do
+        pcall(restoreTab, f[key])
+    end
+    C_Timer.After(1.5, function()
+        for _, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do pcall(restoreTab, f[key]) end
+    end)
+end
+
 local ROOTS = {
     { name = "LFGForeverFrame", paint = window },
-    -- The launcher tab LFG Forever adds under the vanilla Group Finder's own three.
-    { name = "LFGForeverBlizzardTab", paint = function(k, t) k:SideTab(t, false) end },
+    { name = "LFGParentFrame", paint = restoreVanillaTabs },
 }
 
 local function ready(k)
