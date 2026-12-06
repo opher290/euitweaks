@@ -94,7 +94,11 @@ end
 local function find()
     local f = EnumerateFrames()
     while f do
-        if f.GetDebugName and f:GetDebugName() == "MountJournal" then return f end
+        -- Cheap structural test first; debug names of some frames are secret values and must not be compared.
+        if not (f.IsForbidden and f:IsForbidden()) and rawget(f, "ScrollBox") and rawget(f, "LeftInset") then
+            local ok, name = pcall(f.GetDebugName, f)
+            if ok and not (issecretvalue and issecretvalue(name)) and name == "MountJournal" then return f end
+        end
         f = EnumerateFrames(f)
     end
 end
