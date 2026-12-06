@@ -107,7 +107,9 @@ local function previewStar()
     if not star then
         star = CreateFrame("Button", nil, d)
         star:SetSize(20, 20)
-        star:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -8, -8)
+        local nm = anchor.Name
+        if nm and nm.GetStringWidth then star:SetPoint("LEFT", nm, "LEFT", 0, 0); star.afterName = nm
+        else star:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -8, -8) end
         star:SetFrameLevel(d:GetFrameLevel() + 20)
         star.tex = star:CreateTexture(nil, "OVERLAY")
         star.tex:SetAllPoints()
@@ -121,6 +123,11 @@ local function previewStar()
         star:SetScript("OnEnter", function(s2) s2.hover = true; paint(s2) end)
         star:SetScript("OnLeave", function(s2) s2.hover = false; paint(s2) end)
         d.EUINutsStar = star
+    end
+    if star.afterName then
+        star:ClearAllPoints()
+        local w = star.afterName:GetStringWidth() or 0
+        star:SetPoint("LEFT", star.afterName, "LEFT", w + 10, 0)
     end
     star.mountID = journal.selectedMountID
     star:SetShown(star.mountID ~= nil)
@@ -154,12 +161,13 @@ end
 
 local function filterBox()
     if journal.EUINutsFavsOnly then journal.EUINutsFavsOnly:Show() return end
-    local anchor = journal.FilterDropdown
+    local anchor = journal.BottomLeftInset or journal.LeftInset
     if not anchor then return end
     local cb = CreateFrame("CheckButton", nil, journal, "UICheckButtonTemplate")
     cb:SetSize(24, 24)
-    cb:SetPoint("RIGHT", anchor, "LEFT", -64, 0)
-    cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    cb:SetPoint("LEFT", anchor, "LEFT", 10, 0)
+    cb:SetFrameLevel(anchor:GetFrameLevel() + 5)
+    cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cb.text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
     cb.text:SetText("Favorites only")
     cb:SetChecked(favsOnly)
