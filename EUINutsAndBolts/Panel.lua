@@ -47,10 +47,10 @@ local function buildQoL(pageName, parent, yOffset)
         "Skins Auctionator's tabs, buttons and lists in the auction house. Needs Auctionator.")
     y = y - h
     _, h = W:SectionHeader(parent, "BLIZZARD SKINS+ TWEAKS", y); y = y - h
-    _, h = W:Toggle(parent, "Match the Looking For Group tabs to the profession window", y,
+    _, h = W:Toggle(parent, "Match the Looking For Group and Progress Legacy tabs to the profession window", y,
         function() return ns.IsEnabled("lfgTabs") end,
         function(v) ns.SetEnabled("lfgTabs", v); EllesmereUI:RefreshPage() end,
-        "Gives the three side tabs of the regular Looking For Group window the same full frame as the profession window's tabs. Reload the UI after turning it off.")
+        "Gives the three side tabs of the regular Looking For Group window and the Progress Legacy window the same full frame as the profession window's tabs. Reload the UI after turning it off.")
     y = y - h
     return math.abs(y)
 end
